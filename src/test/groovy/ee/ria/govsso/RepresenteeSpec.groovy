@@ -49,7 +49,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Update session with representee_list scope"
-        Response updateSession = Steps.updateSession(flow, ClientStore.clientB, [scope: "openid representee_list"])
+        Response updateSession = Steps.updateSession(flow, ClientStore.mockB, [scope: "openid representee_list"])
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.path("id_token")).JWTClaimsSet
 
         then:
@@ -74,7 +74,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Update session with valid representee scope"
-        Response updateSession = Steps.updateSession(flow, ClientStore.clientB, [scope: "openid " + scope])
+        Response updateSession = Steps.updateSession(flow, ClientStore.mockB, [scope: "openid " + scope])
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.path("id_token")).JWTClaimsSet
 
         then:
@@ -98,7 +98,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Update session with invalid representee scope"
-        Response updateSession = Steps.updateSession(flow, ClientStore.clientB, [scope: "openid representee.EE12345678901"])
+        Response updateSession = Steps.updateSession(flow, ClientStore.mockB, [scope: "openid representee.EE12345678901"])
         JWTClaimsSet claimsIdToken = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.path("id_token")).JWTClaimsSet
         JWTClaimsSet claimsAccessToken = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.path("access_token")).JWTClaimsSet
 
@@ -114,10 +114,10 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Update session with representee.EE97007088"
-        Steps.updateSession(flow, ClientStore.clientB, [scope: "openid representee.EE97007088"])
+        Steps.updateSession(flow, ClientStore.mockB, [scope: "openid representee.EE97007088"])
 
         and: "Update session with representee.EE10303030002"
-        Response updateSession = Steps.updateSession(flow, ClientStore.clientB, [scope: "openid representee.EE10303030002"])
+        Response updateSession = Steps.updateSession(flow, ClientStore.mockB, [scope: "openid representee.EE10303030002"])
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.path(token)).JWTClaimsSet
 
         then:
@@ -142,7 +142,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Update session with representee and representee_list scope"
-        Response updateSession = Steps.updateSession(flow, ClientStore.clientB, [scope: "openid representee.EE97007088 representee_list"])
+        Response updateSession = Steps.updateSession(flow, ClientStore.mockB, [scope: "openid representee.EE97007088 representee_list"])
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.path("id_token")).JWTClaimsSet
 
         then:
@@ -181,7 +181,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Update session with valid representee scope"
-        Response updateSession = Steps.updateSession(flow, ClientStore.clientB, [scope: "openid " + scope])
+        Response updateSession = Steps.updateSession(flow, ClientStore.mockB, [scope: "openid " + scope])
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.path("access_token")).JWTClaimsSet
 
         then:
@@ -223,7 +223,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow, scope)
 
         when: "Update session with valid representee scope"
-        Response updateSession = Steps.tryUpdateSession(flow, ClientStore.clientB, [scope: "openid representee.EE97007088"])
+        Response updateSession = Steps.tryUpdateSession(flow, ClientStore.mockB, [scope: "openid representee.EE97007088"])
 
         then:
         HydraErrorValidator.validate(updateSession, HydraError.TOKEN_HOOK_REJECTION,
@@ -241,7 +241,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Update session with two representee scopes"
-        Response updateSession = Steps.tryUpdateSession(flow, ClientStore.clientB, [scope: "openid representee.EE97007088 representee.EE10303030002"])
+        Response updateSession = Steps.tryUpdateSession(flow, ClientStore.mockB, [scope: "openid representee.EE97007088 representee.EE10303030002"])
 
         then:
         HydraErrorValidator.validate(updateSession, HydraError.TOKEN_HOOK_REJECTION,
@@ -297,7 +297,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         Steps.authenticateInGovSsoWithScope(flow)
 
         when: "Start logout"
-        Map queryParams = [post_logout_redirect_uri: ClientStore.clientB.postLogoutRedirectUri,
+        Map queryParams = [post_logout_redirect_uri: ClientStore.mockB.postLogoutRedirectUri,
                            ui_locales              : "en",
                            id_token_hint           : flow.idToken]
         Response initLogout = Requests.getRequestWithParams(flow, flow.ssoOidcService.fullLogoutUrl, queryParams)
@@ -315,7 +315,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         return given()
                 .urlEncodingEnabled(true)
                 .filter(flow.cookieFilter)
-                .queryParams([post_logout_redirect_uri: ClientStore.clientB.postLogoutRedirectUri,
+                .queryParams([post_logout_redirect_uri: ClientStore.mockB.postLogoutRedirectUri,
                               ui_locales              : "en",
                               id_token_hint           : flow.idToken])
                 .log().cookies()
@@ -327,7 +327,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
         return given()
                 .urlEncodingEnabled(true)
                 .filter(flow.cookieFilter)
-                .formParams([post_logout_redirect_uri: ClientStore.clientB.postLogoutRedirectUri,
+                .formParams([post_logout_redirect_uri: ClientStore.mockB.postLogoutRedirectUri,
                              ui_locales              : "en",
                              id_token_hint           : flow.idToken])
                 .log().cookies()

@@ -3,44 +3,64 @@ package ee.ria.govsso
 import com.fasterxml.jackson.databind.ObjectMapper
 import ee.ria.govsso.configuration.ConfigHolder
 import ee.ria.govsso.model.Client
-
-import java.nio.file.Path
-import java.nio.file.Paths
+import ee.ria.govsso.model.Institution
 
 class ClientStore {
 
-    @Lazy
-    static Client clientA = readClientJson("client-a")
+    static final String MOCK_SETUP_RESOURCE = "/admin-setup"
 
     @Lazy
-    static Client clientB = readClientJson("client-b")
+    static Client mockA = readMockClientJson("client-mock-a")
 
     @Lazy
-    static Client clientE = readClientJson("client-e")
+    static Client mockB = readMockClientJson("client-mock-b")
 
     @Lazy
-    static Client clientF = readClientJson("client-f")
+    static Client mockNoConsent = readMockClientJson("client-mock-no-consent")
 
     @Lazy
-    static Client mockSecuredApp = readClientJson("client-mock-secured-app")
+    static Client mockSecretPost = readMockClientJson("client-mock-secret-post")
 
     @Lazy
-    static Client mockMinHandoverWindow = readClientJson("client-mock-min-handover-window")
+    static Client mockSecuredApp = readMockClientJson("client-mock-secured-app")
 
     @Lazy
-    static Client mockHandoverDisabled = readClientJson("client-mock-handover-disabled")
+    static Client mockMinHandoverWindow = readMockClientJson("client-mock-min-handover-window")
 
     @Lazy
-    static Client mockAcrLow = readClientJson("client-mock-acr-low")
+    static Client mockHandoverDisabled = readMockClientJson("client-mock-handover-disabled")
 
     @Lazy
-    static Client mockAcrSubstantial = readClientJson("client-mock-acr-substantial")
+    static Client mockAcrLow = readMockClientJson("client-mock-acr-low")
 
     @Lazy
-    static Client mockAcrHigh = readClientJson("client-mock-acr-high")
+    static Client mockAcrSubstantial = readMockClientJson("client-mock-acr-substantial")
 
-    static Client readClientJson(String fileName) {
-        Path filePath = Paths.get(ConfigHolder.testConf.adminSetupPath(), "${fileName}.json")
-        return new ObjectMapper().readValue(filePath.toFile(), Client)
+    @Lazy
+    static Client mockAcrHigh = readMockClientJson("client-mock-acr-high")
+
+    static List<Client> mockClients() {
+        [mockA, mockB, mockNoConsent, mockSecretPost, mockSecuredApp, mockMinHandoverWindow, mockHandoverDisabled,
+         mockAcrLow, mockAcrSubstantial, mockAcrHigh]
+    }
+
+    static List<Institution> mockInstitutions() {
+        ["institution-mock"].collect { readMockSetupJson(it, Institution) }
+    }
+
+    // Mock clients have no secret in their file; all of them share the configured one
+    static Client readMockClientJson(String fileName) {
+        Client client = readMockSetupJson(fileName, Client)
+        client.secret = ConfigHolder.testConf.clientDefaultSecret()
+        return client
+    }
+
+    static <T> T readMockSetupJson(String fileName, Class<T> type) {
+        String resource = "${MOCK_SETUP_RESOURCE}/${fileName}.json"
+        InputStream stream = ClientStore.getResourceAsStream(resource)
+        if (stream == null) {
+            throw new IllegalStateException("Mock setup file not found on classpath: ${resource}")
+        }
+        return stream.withCloseable { new ObjectMapper().readValue(it, type) }
     }
 }

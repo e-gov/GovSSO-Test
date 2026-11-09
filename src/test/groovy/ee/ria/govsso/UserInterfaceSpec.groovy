@@ -18,7 +18,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
     def "Correct buttons with correct form actions exist in session continuation display with specified ui_locales: #uiLocale"() {
         expect:
         Steps.authenticateWithIdCardInGovSsoWithUiLocales(flow, uiLocale)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         String buttonContinueSession = initLogin.body.htmlPath().getString("**.find { button -> button.@formaction == '/login/continuesession'}")
@@ -27,7 +27,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         assertThat("Continue button exists with correct form action", buttonContinueSession, is(continueButton))
         assertThat("Reauthenticate button exists with correct form action", buttonReauthenticate, is(reauthenticateButton))
         assertThat("Return to service provider link exists with correct form action", buttonReturnToClient, is(returnButton))
-        assertThat("Correct logo", initLogin.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogin.body.asString().contains(ClientStore.mockB.clientLogo))
 
         where:
         uiLocale | continueButton     | reauthenticateButton | returnButton
@@ -44,14 +44,14 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         String buttonEndSession = initLogout.body.htmlPath().getString("**.find { button -> button.@formaction == '/logout/endsession'}")
         String buttonContinueSession = initLogout.body.htmlPath().getString("**.find { button -> button.@formaction == '/logout/continuesession'}")
         assertThat("Reauthenticate button exists with correct form action", buttonEndSession, is(endButton))
         assertThat("Continue button exists with correct form action", buttonContinueSession, is(continueButton))
-        assertThat("Correct logo", initLogout.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogout.body.asString().contains(ClientStore.mockB.clientLogo))
 
         where:
         uiLocale | endButton              | continueButton
@@ -66,7 +66,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithIdCardInGovSsoWithUiLocales(flow, uiLocale)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         initLogin.then().body("html.head.title", equalTo(title))
@@ -86,7 +86,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         initLogout.then().body("html.head.title", equalTo(title))
@@ -109,7 +109,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         boolean usePost = httpRequest == "post"
 
         when:
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri, usePost)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri, usePost)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         then:
@@ -119,16 +119,16 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
 
         assertThat("Correct logged out client", initLogout.body.htmlPath().getString("/c-tab-login/*}").contains(clientText))
         assertThat("Correct active client", initLogout.body.htmlPath().getString("/c-tab-login/*}").contains(sessionText))
-        assertThat("Correct logo", initLogout.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogout.body.asString().contains(ClientStore.mockB.clientLogo))
 
         where:
         httpRequest | uiLocale | clientText          | sessionText                                                             | pageText
-        "post"      | "et"     | "Teenusenimi B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
-        "post"      | "en"     | "Service name B"    | "You are still logged in to the following services:Service name A"      | "State authentication service - Secure authentication for e-services"
-        "post"      | "ru"     | "Название службы B" | "Вы авторизованы в следующих услугах:Название службы A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
-        "get"       | "et"     | "Teenusenimi B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
-        "get"       | "en"     | "Service name B"    | "You are still logged in to the following services:Service name A"      | "State authentication service - Secure authentication for e-services"
-        "get"       | "ru"     | "Название службы B" | "Вы авторизованы в следующих услугах:Название службы A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
+        "post"      | "et"     | "Teenusenimi Mock B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi Mock A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
+        "post"      | "en"     | "Service name Mock B"    | "You are still logged in to the following services:Service name Mock A"      | "State authentication service - Secure authentication for e-services"
+        "post"      | "ru"     | "Название службы Mock B" | "Вы авторизованы в следующих услугах:Название службы Mock A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
+        "get"       | "et"     | "Teenusenimi Mock B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi Mock A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
+        "get"       | "en"     | "Service name Mock B"    | "You are still logged in to the following services:Service name Mock A"      | "State authentication service - Secure authentication for e-services"
+        "get"       | "ru"     | "Название службы Mock B" | "Вы авторизованы в следующих услугах:Название службы Mock A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
     }
 
     @Unroll
@@ -141,7 +141,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         boolean usePost = httpRequest == "post"
 
         when:
-        Response oidcLogout = Steps.startLogoutWithUiLocales(flow, idToken, ClientStore.clientB.postLogoutRedirectUri, uiLocale, usePost)
+        Response oidcLogout = Steps.startLogoutWithUiLocales(flow, idToken, ClientStore.mockB.postLogoutRedirectUri, uiLocale, usePost)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         then:
@@ -151,16 +151,16 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
 
         assertThat("Correct logged out client", initLogout.body.htmlPath().getString("/c-tab-login/*}").contains(clientText))
         assertThat("Correct active client", initLogout.body.htmlPath().getString("/c-tab-login/*}").contains(sessionText))
-        assertThat("Correct logo", initLogout.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogout.body.asString().contains(ClientStore.mockB.clientLogo))
 
         where:
         httpRequest | uiLocale | clientText          | sessionText                                                             | pageText
-        "post"      | "et"     | "Teenusenimi B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
-        "post"      | "en"     | "Service name B"    | "You are still logged in to the following services:Service name A"      | "State authentication service - Secure authentication for e-services"
-        "post"      | "ru"     | "Название службы B" | "Вы авторизованы в следующих услугах:Название службы A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
-        "get"       | "et"     | "Teenusenimi B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
-        "get"       | "en"     | "Service name B"    | "You are still logged in to the following services:Service name A"      | "State authentication service - Secure authentication for e-services"
-        "get"       | "ru"     | "Название службы B" | "Вы авторизованы в следующих услугах:Название службы A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
+        "post"      | "et"     | "Teenusenimi Mock B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi Mock A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
+        "post"      | "en"     | "Service name Mock B"    | "You are still logged in to the following services:Service name Mock A"      | "State authentication service - Secure authentication for e-services"
+        "post"      | "ru"     | "Название службы Mock B" | "Вы авторизованы в следующих услугах:Название службы Mock A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
+        "get"       | "et"     | "Teenusenimi Mock B"     | "Olete jätkuvalt sisse logitud järgnevatesse teenustesse:Teenusenimi Mock A" | "Riigi autentimisteenus - Turvaline autentimine asutuste e-teenustes"
+        "get"       | "en"     | "Service name Mock B"    | "You are still logged in to the following services:Service name Mock A"      | "State authentication service - Secure authentication for e-services"
+        "get"       | "ru"     | "Название службы Mock B" | "Вы авторизованы в следующих услугах:Название службы Mock A"                 | "Государственная услуга аутентификации - Для безопасной аутентификации в э-услугах"
     }
 
     @Unroll
@@ -168,7 +168,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
     def "Correct user data displayed in session continuation display"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         assertThat("Correct first name", initLogin.body.htmlPath().getString("/personal-info/*}").contains("JAAK-KRISTJAN"))
@@ -176,7 +176,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         assertThat("Correct personal code", initLogin.body.htmlPath().getString("/personal-info/*}").contains("EE38001085718"))
         assertThat("Correct date of birth", initLogin.body.htmlPath().getString("/personal-info/*}").contains("08.01.1980"))
         assertThat("No phone number field", !initLogin.body.htmlPath().getString("/personal-info/*}").contains("Telefoninumber"))
-        assertThat("Correct logo", initLogin.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogin.body.asString().contains(ClientStore.mockB.clientLogo))
     }
 
     @Unroll
@@ -190,7 +190,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         Response taraAuthentication = TaraSteps.authenticateWithMidInTARA(flow, "60001017716", "59100366", initLogin1)
         Steps.followRedirectsToClientApplication(flow, taraAuthentication)
 
-        Response oidcAuth2 = Steps.startAuthenticationInSsoOidcWithScope(flow, ClientStore.clientB, "openid phone")
+        Response oidcAuth2 = Steps.startAuthenticationInSsoOidcWithScope(flow, ClientStore.mockB, "openid phone")
         Response initLogin2 = Steps.followRedirect(flow, oidcAuth2)
 
         assertThat("Correct first name", initLogin2.body.htmlPath().getString("/personal-info/*}").contains("MARY ÄNN"))
@@ -198,7 +198,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         assertThat("Correct personal code", initLogin2.body.htmlPath().getString("/personal-info/*}").contains("EE60001017716"))
         assertThat("Correct date of birth", initLogin2.body.htmlPath().getString("/personal-info/*}").contains("01.01.2000"))
         assertThat("Correct phone number", initLogin2.body.htmlPath().getString("/personal-info/*}").contains("+37259100366"))
-        assertThat("Correct logo", initLogin2.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogin2.body.asString().contains(ClientStore.mockB.clientLogo))
     }
 
     @Unroll
@@ -212,7 +212,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         Response taraAuthentication = TaraSteps.authenticateWithMidInTARA(flow, "60001017716", "59100366", initLogin1)
         Steps.followRedirectsToClientApplication(flow, taraAuthentication)
 
-        Response oidcAuth2 = Steps.startAuthenticationInSsoOidcWithScope(flow, ClientStore.clientB, "openid")
+        Response oidcAuth2 = Steps.startAuthenticationInSsoOidcWithScope(flow, ClientStore.mockB, "openid")
         Response initLogin2 = Steps.followRedirect(flow, oidcAuth2)
 
         assertThat("Correct first name", initLogin2.body.htmlPath().getString("/personal-info/*}").contains("MARY ÄNN"))
@@ -220,7 +220,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         assertThat("Correct personal code", initLogin2.body.htmlPath().getString("/personal-info/*}").contains("EE60001017716"))
         assertThat("Correct date of birth", initLogin2.body.htmlPath().getString("/personal-info/*}").contains("01.01.2000"))
         assertThat("No phone number field", !initLogin2.body.htmlPath().getString("/personal-info/*}").contains("Telefoninumber"))
-        assertThat("Correct logo", initLogin2.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogin2.body.asString().contains(ClientStore.mockB.clientLogo))
     }
 
     @Unroll
@@ -232,8 +232,8 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         Response taraOidcAuth = Steps.followRedirect(flow, initLogin)
         Response taraInitLogin = Steps.followRedirect(flow, taraOidcAuth)
 
-        assertThat("Correct service name", taraInitLogin.body.asString().contains("Teenusenimi A"))
-        assertThat("Correct logo", taraInitLogin.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_A_logo")))
+        assertThat("Correct service name", taraInitLogin.body.asString().contains("Teenusenimi Mock A"))
+        assertThat("Correct logo", taraInitLogin.body.asString().contains(ClientStore.mockA.clientLogo))
     }
 
     @Tag("eidas")
@@ -242,7 +242,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithEidasInGovSsoWithUiLocales(flow, "substantial", "C", uiLocale)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         String buttonBack = initLogin.body.htmlPath().getString("**.find { button -> button.@formaction == '/login/reject'}")
@@ -250,7 +250,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
 
         assertThat("Back button exists with correct form action", buttonBack, is(backButton))
         assertThat("Reauthenticate button exists with correct form action", buttonReauthenticate, is(reauthenticateButton))
-        assertThat("Correct logo", initLogin.body.asString().contains(Utils.getFileAsString("src/test/resources/base64_client_B_logo")))
+        assertThat("Correct logo", initLogin.body.asString().contains(ClientStore.mockB.clientLogo))
 
         where:
         uiLocale | backButton | reauthenticateButton
@@ -263,7 +263,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
     def "Session continuation display supports language switch"() {
         given: "Open session continuation display in Estonian"
         Steps.authenticateWithIdCardInGovSsoWithUiLocales(flow, "et")
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         when: "Follow the Russian language selection link"
@@ -282,7 +282,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
         given: "Open session logout display in English"
         Steps.authenticateWithIdCardInGovSsoWithUiLocales(flow, "en")
         Response continueSession = Steps.continueWithExistingSession(flow)
-        Response oidcLogout = Steps.startLogout(flow, continueSession.path("id_token"), ClientStore.clientB.postLogoutRedirectUri)
+        Response oidcLogout = Steps.startLogout(flow, continueSession.path("id_token"), ClientStore.mockB.postLogoutRedirectUri)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         when: "Follow the Estonian language selection link"
@@ -301,7 +301,7 @@ class UserInterfaceSpec extends GovSsoOidcSpecification {
     def "Acr display supports language switch"() {
         given: "Open acr display in Estonian"
         Steps.authenticateWithEidasInGovSsoWithUiLocales(flow, "substantial", "C", "et")
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         when: "Follow the English language selection link"

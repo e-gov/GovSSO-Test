@@ -19,19 +19,19 @@ class AccessTokenSpec extends GovSsoOidcSpecification {
 
     def "Authentication with access token configured client should return JWT access token with configured expiration time"() {
         given: "Create session"
-        Response tokenResponse = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.clientB, "access_token")
+        Response tokenResponse = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockB, "access_token")
 
         when: "Get access token claims"
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, tokenResponse.body.path("access_token")).JWTClaimsSet
 
         then:
-        assertThat("Correct audience", claims.audience, containsInAnyOrder(ClientStore.clientB.accessTokenAudienceUris as String[]))
+        assertThat("Correct audience", claims.audience, containsInAnyOrder(ClientStore.mockB.accessTokenAudienceUris as String[]))
         assertThat("Default expiration time", tokenResponse.jsonPath().getInt("expires_in"), oneOf(599, 600))
     }
 
     def "Session update with access token configured client should return JWT access token"() {
         given: "Create session"
-        Client client = ClientStore.clientB
+        Client client = ClientStore.mockB
         Steps.authenticateWithIdCardInGovSso(flow, client, "access_token")
 
         when: "Update session and get new access token claims"
@@ -44,19 +44,19 @@ class AccessTokenSpec extends GovSsoOidcSpecification {
 
     def "Continue session with access token configured client should return JWT access token"() {
         given: "Create session"
-        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.clientB, "access_token")
+        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockB, "access_token")
 
         when: "Continue session and get new access token claims"
         Response continueSession = Steps.continueWithExistingSession(flow)
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("access_token")).JWTClaimsSet
 
         then:
-        assertThat("Correct audience", claims.audience, containsInAnyOrder(ClientStore.clientB.accessTokenAudienceUris as String[]))
+        assertThat("Correct audience", claims.audience, containsInAnyOrder(ClientStore.mockB.accessTokenAudienceUris as String[]))
     }
 
     def "Access token audience should hold only audience value specified in authorization request: #audience"() {
         given: "Create session with specified audience"
-        Client client = ClientStore.clientB
+        Client client = ClientStore.mockB
         Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow, client)
         paramsMap << [audience: audience]
         Response oidcAuth = Steps.startAuthenticationInSsoOidcWithParams(flow, paramsMap)
@@ -75,12 +75,12 @@ class AccessTokenSpec extends GovSsoOidcSpecification {
 
         where:
         audienceSuffix << ["", "/", "/456"]
-        audience = ClientStore.clientB.accessTokenAudienceUris[0] + audienceSuffix
+        audience = ClientStore.mockB.accessTokenAudienceUris[0] + audienceSuffix
     }
 
     def "Authorization request should fail if request holds non-registered audience value: #audience"() {
         when: "Request authorization with not registered audience parameter value"
-        Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow, ClientStore.clientB)
+        Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow, ClientStore.mockB)
         paramsMap << [audience: audience]
         Response oidcAuth = Steps.startAuthenticationInSsoOidcWithParams(flow, paramsMap)
 
@@ -128,7 +128,7 @@ class AccessTokenSpec extends GovSsoOidcSpecification {
         "without scope"                                | ClientStore.mockSecuredApp | [:]
         "with scope 'openid'"                          | ClientStore.mockSecuredApp | [scope: "openid"]
         "with empty scope"                             | ClientStore.mockSecuredApp | [scope: ""]
-        "for a client without the handover capability" | ClientStore.clientA        | [:]
+        "for a client without the handover capability" | ClientStore.mockA        | [:]
     }
 
     def "Access token for client type #clientType should hold correct values with scope: openid"() {
@@ -170,18 +170,18 @@ class AccessTokenSpec extends GovSsoOidcSpecification {
 
         where:
         clientType             | client
-        ClientType.DEFAULT     | ClientStore.clientB
+        ClientType.DEFAULT     | ClientStore.mockB
         ClientType.SECURED_APP | ClientStore.mockSecuredApp
     }
 
     def "Access token should hold correct values with scope: openid phone"() {
         given: "Create session"
-        Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow, ClientStore.clientB)
+        Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow, ClientStore.mockB)
         paramsMap << [scope: "openid phone"]
         Response oidcAuth = Steps.startAuthenticationInSsoOidcWithParams(flow, paramsMap)
         Response initLogin = Steps.startSessionInSessionService(flow, oidcAuth)
         Response taraAuthentication = TaraSteps.authenticateWithMidInTARA(flow, "60001017716", "59100366", initLogin)
-        Response token = Steps.followRedirectsToClientApplication(flow, taraAuthentication, ClientStore.clientB, "access_token")
+        Response token = Steps.followRedirectsToClientApplication(flow, taraAuthentication, ClientStore.mockB, "access_token")
 
         when: "Get access token claims"
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, token.path("access_token")).JWTClaimsSet

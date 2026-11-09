@@ -492,7 +492,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
     @Feature("LOGIN_CONTINUE_SESSION_ENDPOINT")
     def "Continue session request without existing session"() {
         expect:
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: flow.loginChallenge,
@@ -509,7 +509,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: flow.loginChallenge,
@@ -526,7 +526,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: flow.loginChallenge,
@@ -542,7 +542,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: "0a0aaaa00aa00a00000aa0a0000000aa",
@@ -559,7 +559,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: flow.loginChallenge,
@@ -576,7 +576,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: flow.loginChallenge,
@@ -592,7 +592,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: "0a0aaaa00aa00a00000aa0a0000000aa",
@@ -626,12 +626,12 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
     @Tag("eidas")
     @Feature("BUSINESS_LOGIC")
     @Feature("LOGIN_INIT_ENDPOINT")
-    def "Create session in client-A with eIDAS substantial acr and initialize authentication sequence in client-B with high acr"() {
+    def "Create session in mock client A with eIDAS substantial acr and initialize authentication sequence in mock client B with high acr"() {
         expect:
         Response createSession = Steps.authenticateWithEidasInGovSso(flow, "substantial", "C")
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, createSession.body.path("id_token")).JWTClaimsSet
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         assertThat("Correct HTTP status code", initLogin.statusCode, is(200))
@@ -646,7 +646,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.fullBaseUrl)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.fullBaseUrl)
         Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge]
@@ -664,7 +664,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [_csrf: initLogout.htmlPath().get("**.find {it.@name == '_csrf'}.@value")]
@@ -682,7 +682,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.fullBaseUrl)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.fullBaseUrl)
         Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge,
@@ -701,7 +701,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
@@ -721,7 +721,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.fullBaseUrl)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.fullBaseUrl)
         Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge,
@@ -742,7 +742,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.fullBaseUrl)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.fullBaseUrl)
         Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge]
@@ -760,7 +760,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [_csrf: initLogout.htmlPath().get("**.find {it.@name == '_csrf'}.@value")]
@@ -778,7 +778,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.fullBaseUrl)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.fullBaseUrl)
         Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge,
@@ -797,7 +797,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri)
         Response initLogout = Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
@@ -816,7 +816,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.clientB.fullBaseUrl)
+        Response oidcLogout = Steps.startLogout(flow, idToken, ClientStore.mockB.fullBaseUrl)
         Steps.followRedirect(flow, oidcLogout)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge,
@@ -830,7 +830,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("LOGOUT_INIT_ENDPOINT")
-    def "Log out request for client-B with incorrect logout_challenge query parameter"() {
+    def "Log out request for mock client B with incorrect logout_challenge query parameter"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
@@ -838,7 +838,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         String idToken = continueSession.path("id_token")
 
         Map paramsOidc = [id_token_hint           : idToken,
-                          post_logout_redirect_uri: ClientStore.clientB.fullBaseUrl]
+                          post_logout_redirect_uri: ClientStore.mockB.fullBaseUrl]
 
         Requests.getRequestWithParams(flow, flow.ssoOidcService.fullLogoutUrl, paramsOidc)
 
@@ -885,7 +885,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
     def "Login reject request with missing loginChallenge form parameter"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [_csrf: initLogin.htmlPath().get("**.find {it.@name == '_csrf'}.@value")]
@@ -898,7 +898,7 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
     def "Login reject request with missing _csrf form parameter"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: flow.loginChallenge]

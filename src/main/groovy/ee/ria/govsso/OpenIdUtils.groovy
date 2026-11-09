@@ -54,7 +54,7 @@ class OpenIdUtils {
         return queryParams
     }
 
-    static Map getAuthorizationParameters(Flow flow, Client client = ClientStore.clientA) {
+    static Map getAuthorizationParameters(Flow flow, Client client = ClientStore.mockA) {
         flow.setState(Base64.getEncoder().encodeToString(DigestUtils.sha256(RandomStringUtils.random(16))))
         flow.setNonce(Base64.getEncoder().encodeToString(DigestUtils.sha256(RandomStringUtils.random(16))))
         flow.setClientId(client.clientId)
@@ -86,7 +86,7 @@ class OpenIdUtils {
         return queryParams
     }
 
-    static Map getSessionUpdateParametersWithDefaults(Flow flow, String idTokenHint, Client client = ClientStore.clientA) {
+    static Map getSessionUpdateParametersWithDefaults(Flow flow, String idTokenHint, Client client = ClientStore.mockA) {
         flow.setState(Base64.getEncoder().encodeToString(DigestUtils.sha256(RandomStringUtils.random(16))))
         flow.setNonce(Base64.getEncoder().encodeToString(DigestUtils.sha256(RandomStringUtils.random(16))))
         Map queryParams = [response_type: "code",

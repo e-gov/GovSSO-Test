@@ -14,6 +14,7 @@ class Flow {
     TaraService taraService
     TaraForeignIdpProvider foreignIdpProvider
     TaraForeignProxyService foreignProxyService
+    AdminService adminService
 
     CookieFilter cookieFilter
     String userAgent
@@ -43,6 +44,7 @@ class Flow {
         this.taraService = new TaraService(ConfigHolder.taraService)
         this.foreignIdpProvider = new TaraForeignIdpProvider(ConfigHolder.foreignIdp)
         this.foreignProxyService = new TaraForeignProxyService(ConfigHolder.caProxyService)
+        this.adminService = new AdminService(ConfigHolder.adminService)
     }
 }
 
@@ -285,9 +287,14 @@ class InproxyService extends BaseService {
 }
 
 class AdminService extends BaseService {
+    String username
+    String password
+    String xsrfToken
 
     AdminService(AdminServiceConf conf) {
         super(conf)
+        this.username = conf.username()
+        this.password = conf.password()
     }
 
     @Override

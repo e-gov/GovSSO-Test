@@ -12,13 +12,13 @@ class HeadersSpec extends GovSsoOidcSpecification {
     def "Cross-Origin Resource Sharing headers are not applied in login request sequence"() {
         expect:
         Map<String, String> paramsMap = OpenIdUtils.getAuthorizationParameters(flow)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidcWithParamsAndOrigin(flow, paramsMap, ClientStore.clientA.fullBaseUrl)
-        Response initLogin = Steps.startSessionInSessionServiceWithOrigin(flow, oidcAuth, ClientStore.clientA.fullBaseUrl)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidcWithParamsAndOrigin(flow, paramsMap, ClientStore.mockA.fullBaseUrl)
+        Response initLogin = Steps.startSessionInSessionServiceWithOrigin(flow, oidcAuth, ClientStore.mockA.fullBaseUrl)
         Response taraAuthentication = TaraSteps.authenticateWithIdCardInTARA(flow, initLogin)
-        Response taracallback = Steps.followRedirectWithOrigin(flow, taraAuthentication, ClientStore.clientA.fullBaseUrl)
-        Response loginVerifier = Steps.followRedirectWithOrigin(flow, taracallback, ClientStore.clientA.fullBaseUrl)
-        Response initConsent = Steps.followRedirectWithOrigin(flow, loginVerifier, ClientStore.clientA.fullBaseUrl)
-        Response consentVerifier = Steps.followRedirectWithOrigin(flow, initConsent, ClientStore.clientA.fullBaseUrl)
+        Response taracallback = Steps.followRedirectWithOrigin(flow, taraAuthentication, ClientStore.mockA.fullBaseUrl)
+        Response loginVerifier = Steps.followRedirectWithOrigin(flow, taracallback, ClientStore.mockA.fullBaseUrl)
+        Response initConsent = Steps.followRedirectWithOrigin(flow, loginVerifier, ClientStore.mockA.fullBaseUrl)
+        Response consentVerifier = Steps.followRedirectWithOrigin(flow, initConsent, ClientStore.mockA.fullBaseUrl)
 
         assertThat("Access-Control-Allow-Credentials header is not present in login request sequence", !oidcAuth.getHeaders().hasHeaderWithName("Access-Control-Allow-Credentials"))
         assertThat("Access-Control-Allow-Origin header is not present in login request sequence", !oidcAuth.getHeaders().hasHeaderWithName("Access-Control-Allow-Origin"))
@@ -37,16 +37,16 @@ class HeadersSpec extends GovSsoOidcSpecification {
     def "Cross-Origin Resource Sharing headers are not applied in session continuation request sequence"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidcWithOrigin(flow, ClientStore.clientB, ClientStore.clientB.fullBaseUrl)
-        Response initLogin = Steps.followRedirectWithOrigin(flow, oidcAuth, ClientStore.clientB.fullBaseUrl)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidcWithOrigin(flow, ClientStore.mockB, ClientStore.mockB.fullBaseUrl)
+        Response initLogin = Steps.followRedirectWithOrigin(flow, oidcAuth, ClientStore.mockB.fullBaseUrl)
 
         Map formParams = [loginChallenge: flow.loginChallenge,
                           _csrf         : initLogin.htmlPath().get("**.find {it.@name == '_csrf'}.@value")]
-        Response continueSession = Requests.postRequestWithParamsAndOrigin(flow, flow.sessionService.fullContinueSessionUrl, formParams, ClientStore.clientB.fullBaseUrl)
+        Response continueSession = Requests.postRequestWithParamsAndOrigin(flow, flow.sessionService.fullContinueSessionUrl, formParams, ClientStore.mockB.fullBaseUrl)
 
-        Response loginVerifier = Steps.followRedirectWithOrigin(flow, continueSession, ClientStore.clientA.fullBaseUrl)
-        Response initConsent = Steps.followRedirectWithOrigin(flow, loginVerifier, ClientStore.clientB.fullBaseUrl)
-        Response consentVerifier = Steps.followRedirectWithOrigin(flow, initConsent, ClientStore.clientA.fullBaseUrl)
+        Response loginVerifier = Steps.followRedirectWithOrigin(flow, continueSession, ClientStore.mockA.fullBaseUrl)
+        Response initConsent = Steps.followRedirectWithOrigin(flow, loginVerifier, ClientStore.mockB.fullBaseUrl)
+        Response consentVerifier = Steps.followRedirectWithOrigin(flow, initConsent, ClientStore.mockA.fullBaseUrl)
 
         assertThat("Access-Control-Allow-Credentials header is not present in session continuation request sequence", !oidcAuth.getHeaders().hasHeaderWithName("Access-Control-Allow-Credentials"))
         assertThat("Access-Control-Allow-Origin header is not present in session continuation request sequence", !oidcAuth.getHeaders().hasHeaderWithName("Access-Control-Allow-Origin"))
@@ -69,12 +69,12 @@ class HeadersSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogoutWithOrigin(flow, idToken, ClientStore.clientB.fullBaseUrl, ClientStore.clientB.fullBaseUrl)
-        Response initLogout = Steps.followRedirectWithOrigin(flow, oidcLogout, ClientStore.clientA.fullBaseUrl)
+        Response oidcLogout = Steps.startLogoutWithOrigin(flow, idToken, ClientStore.mockB.fullBaseUrl, ClientStore.mockB.fullBaseUrl)
+        Response initLogout = Steps.followRedirectWithOrigin(flow, oidcLogout, ClientStore.mockA.fullBaseUrl)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge,
                           _csrf          : flow.sessionService.getCookies().get("__Host-XSRF-TOKEN")]
-        Response logoutContinueSession = Requests.postRequestWithParamsAndOrigin(flow, flow.sessionService.fullLogoutContinueSessionUrl, formParams, ClientStore.clientB.fullBaseUrl)
+        Response logoutContinueSession = Requests.postRequestWithParamsAndOrigin(flow, flow.sessionService.fullLogoutContinueSessionUrl, formParams, ClientStore.mockB.fullBaseUrl)
 
         assertThat("Access-Control-Allow-Credentials header is not present in logout with session continuation request sequence", !oidcLogout.getHeaders().hasHeaderWithName("Access-Control-Allow-Credentials"))
         assertThat("Access-Control-Allow-Origin header is not present in logout with session continuation request sequence", !oidcLogout.getHeaders().hasHeaderWithName("Access-Control-Allow-Origin"))
@@ -94,12 +94,12 @@ class HeadersSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response oidcLogout = Steps.startLogoutWithOrigin(flow, idToken, ClientStore.clientB.fullBaseUrl, ClientStore.clientB.fullBaseUrl)
-        Steps.followRedirectWithOrigin(flow, oidcLogout, ClientStore.clientA.fullBaseUrl)
+        Response oidcLogout = Steps.startLogoutWithOrigin(flow, idToken, ClientStore.mockB.fullBaseUrl, ClientStore.mockB.fullBaseUrl)
+        Steps.followRedirectWithOrigin(flow, oidcLogout, ClientStore.mockA.fullBaseUrl)
 
         Map formParams = [logoutChallenge: flow.logoutChallenge,
                           _csrf          : flow.sessionService.getCookies().get("__Host-XSRF-TOKEN")]
-        Response logoutEndSession = Requests.postRequestWithParamsAndOrigin(flow, flow.sessionService.fullLogoutEndSessionUrl, formParams, ClientStore.clientB.fullBaseUrl)
+        Response logoutEndSession = Requests.postRequestWithParamsAndOrigin(flow, flow.sessionService.fullLogoutEndSessionUrl, formParams, ClientStore.mockB.fullBaseUrl)
 
         assertThat("Access-Control-Allow-Credentials header is not present in logout with end session request sequence", !logoutEndSession.getHeaders().hasHeaderWithName("Access-Control-Allow-Credentials"))
         assertThat("Access-Control-Allow-Origin header is not present in logout with end session request sequence", !logoutEndSession.getHeaders().hasHeaderWithName("Access-Control-Allow-Origin"))
@@ -108,10 +108,10 @@ class HeadersSpec extends GovSsoOidcSpecification {
     @Feature("CORS")
     def "Cross-Origin Resource Sharing headers are not applied in error request"() {
         expect:
-        Client invalidClient = new Client(clientId: "invalid-client-id", redirectUris: ClientStore.clientA.redirectUris)
+        Client invalidClient = new Client(clientId: "invalid-client-id", redirectUris: ClientStore.mockA.redirectUris)
         Map<String, String> paramsMap = OpenIdUtils.getAuthorizationParameters(flow, invalidClient)
         Response oidcAuth = Steps.startAuthenticationInSsoOidcWithParams(flow, paramsMap)
-        Response oidcError = Steps.followRedirectWithOrigin(flow, oidcAuth, ClientStore.clientA.fullBaseUrl)
+        Response oidcError = Steps.followRedirectWithOrigin(flow, oidcAuth, ClientStore.mockA.fullBaseUrl)
 
         assertThat("Access-Control-Allow-Credentials header is not present in oidc error request", !oidcError.getHeaders().hasHeaderWithName("Access-Control-Allow-Credentials"))
         assertThat("Access-Control-Allow-Origin header is not present in oidc error request", !oidcError.getHeaders().hasHeaderWithName("Access-Control-Allow-Origin"))
@@ -147,7 +147,7 @@ class HeadersSpec extends GovSsoOidcSpecification {
     def "Verify response headers for session service requests in session continuation sequence"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: Utils.getParamValueFromResponseHeader(oidcAuth, "login_challenge"),
@@ -172,7 +172,7 @@ class HeadersSpec extends GovSsoOidcSpecification {
     def "Verify response headers for session service requests in reauthentication sequence"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Steps.followRedirect(flow, oidcAuth)
 
         Map formParams = [loginChallenge: Utils.getParamValueFromResponseHeader(oidcAuth, "login_challenge"),
@@ -196,7 +196,7 @@ class HeadersSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response logoutEndSession = Steps.logout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri, flow.sessionService.fullLogoutEndSessionUrl)
+        Response logoutEndSession = Steps.logout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri, flow.sessionService.fullLogoutEndSessionUrl)
 
         Steps.verifyResponseHeaders(logoutEndSession)
     }
@@ -214,7 +214,7 @@ class HeadersSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response logoutContinueSession = Steps.logout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri, flow.sessionService.fullLogoutContinueSessionUrl)
+        Response logoutContinueSession = Steps.logout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri, flow.sessionService.fullLogoutContinueSessionUrl)
 
         Steps.verifyResponseHeaders(logoutContinueSession)
     }

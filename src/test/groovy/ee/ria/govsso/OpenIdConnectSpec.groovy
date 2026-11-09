@@ -30,10 +30,10 @@ class OpenIdConnectSpec extends GovSsoOidcSpecification {
     @Feature("OIDC_TOKEN")
     def "Tokens from session update are verifiable with freshly downloaded JWKS"() {
         given: "Create session"
-        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.clientB, "access_token")
+        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockB, "access_token")
 
         when: "Update session and download JWKS after the tokens were issued"
-        Response updateSession = Steps.updateSession(flow, ClientStore.clientB)
+        Response updateSession = Steps.updateSession(flow, ClientStore.mockB)
         JWKSet freshJwks = JWKSet.load(Requests.getOpenidJwks(flow.ssoOidcService.fullJwksUrl))
 
         then:
@@ -74,7 +74,7 @@ class OpenIdConnectSpec extends GovSsoOidcSpecification {
         expect:
         Map formParams = [grant_type  : "code",
                           code        : "1234567",
-                          redirect_uri: ClientStore.clientA.redirectUri]
+                          redirect_uri: ClientStore.mockA.redirectUri]
         formParams.remove(paramName)
         Response token = Requests.tokenRequest(flow, formParams)
 
@@ -92,7 +92,7 @@ class OpenIdConnectSpec extends GovSsoOidcSpecification {
         expect:
         Map formParams = [grant_type  : "code",
                           code        : "1234567",
-                          redirect_uri: ClientStore.clientA.redirectUri]
+                          redirect_uri: ClientStore.mockA.redirectUri]
         formParams << [(paramName): paramValue]
         Response token = Requests.tokenRequest(flow, formParams)
 

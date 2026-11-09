@@ -84,6 +84,8 @@ Description of values:
 | adminservice.protocol                   | https                                             | Service protocol.                                      |
 | adminservice.host                       | admin.localhost                                   | Service host.                                          |
 | adminservice.port                       | 17443                                             | Service port.                                          |
+| adminservice.username                   | admin                                             | Admin user for registering mock clients.               |
+| adminservice.password                   | admin                                             | Admin user password.                                   |
 | enduserselfservice.protocol             | https                                             | Service protocol.                                      |
 | enduserselfservice.host                 | enduserselfservice.localhost                      | Service host.                                          |
 | enduserselfservice.port                 | 25443                                             | Service port.                                          |
@@ -117,24 +119,33 @@ Description of values:
 | idp.host                                | eidas-caproxy                                     | Service URL.                                           |
 | idp.port                                | 8081                                              | Service port.                                          |
 | idp.responseUrl                         | /IdP/Response                                     | Authentication response endpoint.                      |
+| test.clientImport                       | add_missing                                       | Add mock clients before tests: `off`, `add_missing` or `add_and_update`. |
+| test.clientImportWaitSeconds            | 12                                                | Wait for InProxy refresh after mock client changes.    |
+| test.clientDefaultSecret                | secret                                            | Secret shared by all mock clients.                     |
 
 ## Test clients
 
-The tests authenticate as several pre-registered OIDC clients.
-Each one is described by a JSON file at `${test.adminSetupPath}/<client-name>.json`,
-which can be found in the `GovSSO-Session` repository's `local/setup` directory.
-The same JSON files are consumed when registering the clients during local stack startup.
+The mock institution and clients (`institution-mock.json`, `client-mock-*.json` in
+`src/test/resources/admin-setup`) belong to this repository. Before the tests, the missing ones are created
+through the admin service and their secret is set to `test.clientDefaultSecret`. Existing ones are left as they are,
+unless `test.clientImport=add_and_update`, which also updates them to match the files. The value is case-insensitive;
+an unknown value fails all tests before any of them runs. The import is reported in Allure as the test case
+"Mock client import".
+The example clients A–F of the environments are not used by the tests.
 
-Point `test.adminSetupPath` in `application.properties` at that directory, e.g.:
+For partial local runs, set `test.clientImport=off` and import on demand (as `add_missing` when the setting is `off`) by
+running `ClientImportRunner` (`src/test/groovy/ee/ria/govsso/clientimport/ClientImportRunner.groovy`) from the IDE, or:
 
-```properties
-test.adminSetupPath=/path/to/GovSSO-Session/local/setup
+```bash
+mvn test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=ee.ria.govsso.clientimport.ClientImportRunner -Dexec.classpathScope=test
 ```
 
-To add a new test client:
+To add a new mock client:
 
-1. Add `<client-name>.json` to `adminSetupPath` and register it in `init.sh` (located in the same directory).
-2. Add a `@Lazy static Client <name> = readClientJson("<client-name>")` field to `ClientStore`.
+1. Add `client-mock-<name>.json` to `src/test/resources/admin-setup`, with the mock institution in
+   `institution_metainfo` and without a secret.
+2. Add a `@Lazy static Client mock<Name> = readMockClientJson("client-mock-<name>")` field to `ClientStore` and add it
+   to `ClientStore.mockClients()`.
 
 ## Execute tests and generate report
 

@@ -37,7 +37,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
     @Feature("ID_TOKEN")
     def "Verify ID token response with client_secret_post configured client"() {
         given: "Create session"
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientF)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockSecretPost)
         Response initLogin = Steps.startSessionInSessionService(flow, oidcAuth)
         Response taraAuthentication = TaraSteps.authenticateWithIdCardInTARA(flow, initLogin)
         Response consentVerifier = followRedirectsToClientApplication(flow, taraAuthentication)
@@ -58,7 +58,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
     @Feature("ID_TOKEN")
     def "Verify ID token response after session update with client_secret_post configured client"() {
         given: "Create session"
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientF)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockSecretPost)
         Response initLogin = Steps.startSessionInSessionService(flow, oidcAuth)
         Response taraAuthentication = TaraSteps.authenticateWithIdCardInTARA(flow, initLogin)
         Response consentVerifier = followRedirectsToClientApplication(flow, taraAuthentication)
@@ -87,7 +87,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
         String authorizationCode = Utils.getParamValueFromResponseHeader(consentVerifier, "code")
 
         when: "Request ID token with incorrect token authentication method"
-        Response tokenResponse = Requests.webTokenPostRequest(flow, authorizationCode, ClientStore.clientA)
+        Response tokenResponse = Requests.webTokenPostRequest(flow, authorizationCode, ClientStore.mockA)
 
         then:
         HydraErrorValidator.validate(tokenResponse, HydraError.INVALID_CLIENT,
@@ -97,14 +97,14 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
     @Feature("ID_TOKEN")
     def "Client_secret_basic token endpoint request should fail when client has client_secret_post configuration"() {
         given: "Create session"
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientF)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockSecretPost)
         Response initLogin = Steps.startSessionInSessionService(flow, oidcAuth)
         Response taraAuthentication = TaraSteps.authenticateWithIdCardInTARA(flow, initLogin)
         Response consentVerifier = followRedirectsToClientApplication(flow, taraAuthentication)
         String authorizationCode = Utils.getParamValueFromResponseHeader(consentVerifier, "code")
 
         when: "Request ID token with incorrect token authentication method"
-        Response tokenResponse = Requests.webTokenBasicRequest(flow, authorizationCode, ClientStore.clientF)
+        Response tokenResponse = Requests.webTokenBasicRequest(flow, authorizationCode, ClientStore.mockSecretPost)
 
         then:
         HydraErrorValidator.validate(tokenResponse, HydraError.INVALID_CLIENT,
@@ -169,7 +169,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
 
         where:
         clientType             | client                     | idTokenExpirationTime
-        ClientType.DEFAULT     | ClientStore.clientA        | 900000L
+        ClientType.DEFAULT     | ClientStore.mockA        | 900000L
         ClientType.SECURED_APP | ClientStore.mockSecuredApp | 40000L
     }
 
@@ -196,7 +196,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
         assertThat("Correct phone_number_verified claim exists", claims.getClaim("phone_number_verified"), equalTo(true))
         assertThat("Correct nonce", claims.getClaim("nonce"), equalTo(flow.nonce))
         assertThat("Correct issuer", claims.issuer, equalTo(flow.openIdServiceConfiguration.get("issuer")))
-        assertThat("Correct audience", claims.audience[0], equalTo(ClientStore.clientA.clientId))
+        assertThat("Correct audience", claims.audience[0], equalTo(ClientStore.mockA.clientId))
         Date date = new Date()
         assertThat("Correct authentication time", Math.abs(date.time - claims.getDateClaim("auth_time").time) < 10000L)
         assertThat("Correct issued at time", Math.abs(date.time - claims.getDateClaim("iat").time) < 10000L)
@@ -261,12 +261,12 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("ID_TOKEN")
-    def "Verify ID token elements after continuing session with client-B"() {
+    def "Verify ID token elements after continuing session with mock client B"() {
         expect:
         Response createSession = Steps.authenticateWithIdCardInGovSso(flow)
         JWTClaimsSet claimsClientA = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, createSession.body.path("id_token")).JWTClaimsSet
 
-        //Sleep for one second to test that time claims in client-B ID token are unique from Client-A ID token.
+        //Sleep for one second to test that time claims in mock client B ID token are unique from mock client A ID token.
         sleep 1000
         Response continueSession = Steps.continueWithExistingSession(flow)
 
@@ -292,10 +292,10 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("ID_TOKEN")
-    def "Verify ID token elements after continuing session with client-B. Client-A scope excludes phone, client-b scope includes phone"() {
+    def "Verify ID token elements after continuing session with mock client B. Mock client A scope excludes phone, mock client B scope includes phone"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response continueSession = Steps.continueWithExistingSessionWithScope(flow, ClientStore.clientB, "openid phone")
+        Response continueSession = Steps.continueWithExistingSessionWithScope(flow, ClientStore.mockB, "openid phone")
         JWTClaimsSet claimsClientB = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("id_token")).JWTClaimsSet
 
         assertThat("Correct scope", continueSession.jsonPath().getString("scope"), is("openid phone"))
@@ -304,7 +304,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("ID_TOKEN")
-    def "Verify ID token elements after continuing session with client-B. Client-A scope includes phone, client-b scope excludes phone"() {
+    def "Verify ID token elements after continuing session with mock client B. Mock client A scope includes phone, mock client B scope excludes phone"() {
         expect:
         Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow)
         paramsMap << [scope: "openid phone"]
@@ -313,7 +313,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
         Response taraAuthentication = TaraSteps.authenticateWithMidInTARA(flow, "60001017716", "59100366", initLogin)
         Steps.followRedirectsToClientApplication(flow, taraAuthentication)
 
-        Response continueSession = Steps.continueWithExistingSessionWithScope(flow, ClientStore.clientB, "openid")
+        Response continueSession = Steps.continueWithExistingSessionWithScope(flow, ClientStore.mockB, "openid")
         JWTClaimsSet claimsClientB = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("id_token")).JWTClaimsSet
 
         assertThat("Correct scope", continueSession.jsonPath().getString("scope"), is("openid"))
@@ -322,7 +322,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("ID_TOKEN")
-    def "Verify ID token elements after continuing session with client-B. Client-A scope includes phone, client-b scope includes phone"() {
+    def "Verify ID token elements after continuing session with mock client B. Mock client A scope includes phone, mock client B scope includes phone"() {
         expect:
         Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow)
         paramsMap << [scope: "openid phone"]
@@ -331,7 +331,7 @@ class OidcIdentityTokenSpec extends GovSsoOidcSpecification {
         Response taraAuthentication = TaraSteps.authenticateWithMidInTARA(flow, "60001017716", "59100366", initLogin)
         Steps.followRedirectsToClientApplication(flow, taraAuthentication)
 
-        Response continueSession = Steps.continueWithExistingSessionWithScope(flow, ClientStore.clientB, "openid phone")
+        Response continueSession = Steps.continueWithExistingSessionWithScope(flow, ClientStore.mockB, "openid phone")
         JWTClaimsSet claimsClientB = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("id_token")).JWTClaimsSet
 
         assertThat("Correct scope", continueSession.jsonPath().getString("scope"), is("openid phone"))

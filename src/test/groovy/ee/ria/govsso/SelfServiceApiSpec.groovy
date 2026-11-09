@@ -79,7 +79,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         assertThat("Correct user_agent", sessionInfo.path("user_agent[0]"), is(WINDOWS_CHROME_USER_AGENT))
         assertThat("Correct os", sessionInfo.path("os[0]"), is("Windows"))
         assertThat("Correct browser", sessionInfo.path("browser[0]"), is("Chrome"))
-        assertThat("Correct client_names values", sessionInfo.path("services.client_names[0][0]"), allOf(hasEntry("et", "Teenusenimi A"), hasEntry("en", "Service name A"), hasEntry("ru", "Название службы A")))
+        assertThat("Correct client_names values", sessionInfo.path("services.client_names[0][0]"), allOf(hasEntry("et", "Teenusenimi Mock A"), hasEntry("en", "Service name Mock A"), hasEntry("ru", "Название службы Mock A")))
         assertThat("Correct services.authenticated_at value", sessionInfo.path("services.authenticated_at[0][0]").toString(), is(requestedAt.toString()))
         assertThat("Correct services.expires_at value", sessionInfo.path("services.expires_at[0][0]").toString(), is(expiresAt.toString()))
         assertThat("Correct services.last_updated_at value", sessionInfo.path("services.last_updated_at[0][0]").toString(), is(lastUpdatedAt.toString()))
@@ -192,7 +192,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         sleep 1000
 
         and: "Log in to same client"
-        Steps.continueWithExistingSession(flow, ClientStore.clientA)
+        Steps.continueWithExistingSession(flow, ClientStore.mockA)
 
         when: "GET updated session information"
         Response sessionInfo2 = SessionAdminSteps.getSessions(flow, SUBJECT)
@@ -208,11 +208,11 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     def "GET sessions shows the logged out service as expired and keeps the session for the other service"() {
         given: "Create a session in client A and continue it in client B"
         Steps.authenticateWithIdCardInGovSso(flow)
-        Response continueSession = Steps.continueWithExistingSession(flow, ClientStore.clientB)
+        Response continueSession = Steps.continueWithExistingSession(flow, ClientStore.mockB)
         String idToken = continueSession.path("id_token")
 
         and: "Logout from client B and continue the session in client A"
-        Steps.logout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri, flow.sessionService.fullLogoutContinueSessionUrl)
+        Steps.logout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri, flow.sessionService.fullLogoutContinueSessionUrl)
 
         // The logout sets the consent expiration of client B to the current time. A service is shown as expired only after that time has passed.
         sleep 1000
@@ -220,8 +220,8 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         when: "GET session information"
         Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
         List<Map> services = sessionInfo.path("services[0]")
-        Map serviceA = services.find { it.client_names.et == "Teenusenimi A" }
-        Map serviceB = services.find { it.client_names.et == "Teenusenimi B" }
+        Map serviceA = services.find { it.client_names.et == "Teenusenimi Mock A" }
+        Map serviceB = services.find { it.client_names.et == "Teenusenimi Mock B" }
         OffsetDateTime responseTime = OffsetDateTime.parse(sessionInfo.header("Date"), DateTimeFormatter.RFC_1123_DATE_TIME)
 
         then: "The session is kept with both services"

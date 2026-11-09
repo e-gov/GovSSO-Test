@@ -56,10 +56,6 @@ class Utils {
         }
     }
 
-    static String getFileAsString(String filename) {
-        return new File(filename).readLines().join()
-    }
-
     static void storeTaraServiceUrlToflow(Flow flow, String url) {
         URL rawUrl = new URI(url).toURL()
         flow.taraService.taraloginBaseUrl = rawUrl.getProtocol() + "://" + rawUrl.getHost() + getPortIfPresent(rawUrl)

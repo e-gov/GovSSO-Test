@@ -148,7 +148,7 @@ class ExpirationSpec extends GovSsoOidcSpecification {
 
         then: "Expected status code is 302 and response location header holds correct logout redirect URL"
         assertThat(logout.statusCode, is(302))
-        assertThat(logout.header("Location"), startsWith(ClientStore.clientA.postLogoutRedirectUri))
+        assertThat(logout.header("Location"), startsWith(ClientStore.mockA.postLogoutRedirectUri))
     }
 
     @Story("CONSENT_EXPIRATION")
@@ -164,7 +164,7 @@ class ExpirationSpec extends GovSsoOidcSpecification {
 
         then: "Expected status code is 302 and response location header holds correct logout redirect URL"
         assertThat(logout.statusCode, is(302))
-        assertThat(logout.header("Location"), startsWith(ClientStore.clientA.postLogoutRedirectUri))
+        assertThat(logout.header("Location"), startsWith(ClientStore.mockA.postLogoutRedirectUri))
     }
 
     @Story("REFRESH_TOKEN_INACTIVE")
@@ -180,7 +180,7 @@ class ExpirationSpec extends GovSsoOidcSpecification {
 
         then: "Expected status code is 302 and response location header holds correct logout redirect URL"
         assertThat(logout.statusCode, is(302))
-        assertThat(logout.header("Location"), startsWith(ClientStore.clientA.postLogoutRedirectUri))
+        assertThat(logout.header("Location"), startsWith(ClientStore.mockA.postLogoutRedirectUri))
     }
 
     private def expireSession(Flow flow, Response response) {

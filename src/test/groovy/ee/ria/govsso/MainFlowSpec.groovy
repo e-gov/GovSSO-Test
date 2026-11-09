@@ -25,7 +25,7 @@ class MainFlowSpec extends GovSsoOidcSpecification {
 
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, token.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claims.getClaim("amr"), is(["mID"]))
-        assertThat("Correct audience value", claims.audience[0], is(ClientStore.clientA.clientId))
+        assertThat("Correct audience value", claims.audience[0], is(ClientStore.mockA.clientId))
         assertThat("Correct subject value", claims.subject, is("EE60001017716"))
         assertThat("Correct given name value", claims.getClaim("given_name"), is("MARY ÄNN"))
     }
@@ -44,7 +44,7 @@ class MainFlowSpec extends GovSsoOidcSpecification {
 
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, token.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claims.getClaim("amr"), is(["smartid"]))
-        assertThat("Correct audience value", claims.audience[0], is(ClientStore.clientA.clientId))
+        assertThat("Correct audience value", claims.audience[0], is(ClientStore.mockA.clientId))
         assertThat("Correct subject value", claims.subject, is("EE40404040009"))
         assertThat("Correct given name value", claims.getClaim("given_name"), is("OK"))
     }
@@ -57,7 +57,7 @@ class MainFlowSpec extends GovSsoOidcSpecification {
 
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, token.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claims.getClaim("amr"), is(["idcard"]))
-        assertThat("Correct audience value", claims.audience[0], is(ClientStore.clientA.clientId))
+        assertThat("Correct audience value", claims.audience[0], is(ClientStore.mockA.clientId))
         assertThat("Correct subject value", claims.subject, is("EE38001085718"))
         assertThat("Correct given name value", claims.getClaim("given_name"), is("JAAK-KRISTJAN"))
     }
@@ -71,14 +71,14 @@ class MainFlowSpec extends GovSsoOidcSpecification {
 
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, createSession.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claims.getClaim("amr"), is(["eidas"]))
-        assertThat("Correct audience value", claims.audience[0], is(ClientStore.clientA.clientId))
+        assertThat("Correct audience value", claims.audience[0], is(ClientStore.mockA.clientId))
         assertThat("Correct subject value", claims.subject, is("CA12345"))
         assertThat("Correct given name value", claims.getClaim("given_name"), is("javier"))
     }
 
     @Feature("BUSINESS_LOGIC")
     @Feature("LOGIN_INIT_ENDPOINT")
-    def "Authentication with ID-card in client-A and update session"() {
+    def "Authentication with ID-card in mock client A and update session"() {
         expect:
         Steps.authenticateWithIdCardInGovSso(flow)
 
@@ -86,14 +86,14 @@ class MainFlowSpec extends GovSsoOidcSpecification {
 
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, updateSession.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claims.getClaim("amr"), is(["idcard"]))
-        assertThat("Correct audience value", claims.audience[0], is(ClientStore.clientA.clientId))
+        assertThat("Correct audience value", claims.audience[0], is(ClientStore.mockA.clientId))
         assertThat("Correct subject value", claims.subject, is("EE38001085718"))
         assertThat("Correct given name value", claims.getClaim("given_name"), is("JAAK-KRISTJAN"))
     }
 
     @Feature("BUSINESS_LOGIC")
     @Feature("LOGIN_CONTINUE_SESSION_ENDPOINT")
-    def "Authentication with ID-card in client-A and continue session in client-B"() {
+    def "Authentication with ID-card in mock client A and continue session in mock client B"() {
         expect:
         Response createSession = Steps.authenticateWithIdCardInGovSso(flow)
         JWTClaimsSet claimsClientA = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, createSession.body.path("id_token")).JWTClaimsSet
@@ -102,55 +102,55 @@ class MainFlowSpec extends GovSsoOidcSpecification {
 
         JWTClaimsSet claimsClientB = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claimsClientB.getClaim("amr"), is(["idcard"]))
-        assertThat("Correct audience value", claimsClientB.audience[0], is(ClientStore.clientB.clientId))
+        assertThat("Correct audience value", claimsClientB.audience[0], is(ClientStore.mockB.clientId))
         assertThat("Correct subject value", claimsClientB.subject, is("EE38001085718"))
         assertThat("Correct session ID", claimsClientB.getClaim("sid"), is(claimsClientA.getClaim("sid")))
     }
 
     @Feature("BUSINESS_LOGIC")
-    // Client-E has been configured to not ask user permission for transferring authentication related user data to the client
-    def "Authentication with ID-card in client-A and continue session in client-E"() {
+    // The client has been configured to not ask user permission for transferring authentication related user data to the client
+    def "Authentication with ID-card in mock client A and continue session in client without user consent"() {
         expect:
         Response createSession = Steps.authenticateWithIdCardInGovSso(flow)
         JWTClaimsSet claimsClientA = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, createSession.body.path("id_token")).JWTClaimsSet
 
-        Response continueSession = Steps.continueWithExistingSession(flow, ClientStore.clientE)
+        Response continueSession = Steps.continueWithExistingSession(flow, ClientStore.mockNoConsent)
 
-        JWTClaimsSet claimsClientE = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("id_token")).JWTClaimsSet
-        assertThat("Correct authentication method value", claimsClientE.getClaim("amr"), is(["idcard"]))
-        assertThat("Correct audience value", claimsClientE.audience[0], is(ClientStore.clientE.clientId))
-        assertThat("Correct subject value", claimsClientE.subject, is("EE38001085718"))
-        assertThat("Correct session ID", claimsClientE.getClaim("sid"), is(claimsClientA.getClaim("sid")))
+        JWTClaimsSet claimsNoConsent = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("id_token")).JWTClaimsSet
+        assertThat("Correct authentication method value", claimsNoConsent.getClaim("amr"), is(["idcard"]))
+        assertThat("Correct audience value", claimsNoConsent.audience[0], is(ClientStore.mockNoConsent.clientId))
+        assertThat("Correct subject value", claimsNoConsent.subject, is("EE38001085718"))
+        assertThat("Correct session ID", claimsNoConsent.getClaim("sid"), is(claimsClientA.getClaim("sid")))
     }
 
     @Feature("BUSINESS_LOGIC")
     @Feature("LOGIN_CONTINUE_SESSION_ENDPOINT")
-    def "Authentication with ID-card in client-A and continue session in client-A"() {
+    def "Authentication with ID-card in mock client A and continue session in mock client A"() {
         expect:
         Response createSession = Steps.authenticateWithIdCardInGovSso(flow)
         JWTClaimsSet claimsClientA1 = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, createSession.body.path("id_token")).JWTClaimsSet
 
-        Response continueSession = Steps.continueWithExistingSession(flow, ClientStore.clientA)
+        Response continueSession = Steps.continueWithExistingSession(flow, ClientStore.mockA)
 
         JWTClaimsSet claimsClientA2 = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, continueSession.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claimsClientA2.getClaim("amr"), is(["idcard"]))
-        assertThat("Correct audience value", claimsClientA2.audience[0], is(ClientStore.clientA.clientId))
+        assertThat("Correct audience value", claimsClientA2.audience[0], is(ClientStore.mockA.clientId))
         assertThat("Correct subject value", claimsClientA2.subject, is("EE38001085718"))
         assertThat("Correct session ID", claimsClientA1.getClaim("sid"), is(claimsClientA2.getClaim("sid")))
     }
 
     @Feature("BUSINESS_LOGIC")
     @Feature("LOGIN_REAUTHENTICATE_ENDPOINT")
-    def "Authentication with ID-card in client-A and reauthenticate in client-B"() {
+    def "Authentication with ID-card in mock client A and reauthenticate in mock client B"() {
         expect:
         Response createSession = Steps.authenticateWithIdCardInGovSso(flow)
         JWTClaimsSet claimsClientA = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, createSession.body.path("id_token")).JWTClaimsSet
 
-        Response reauthenticate = Steps.reauthenticate(flow, ClientStore.clientB)
+        Response reauthenticate = Steps.reauthenticate(flow, ClientStore.mockB)
 
         JWTClaimsSet claimsClientB = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, reauthenticate.body.path("id_token")).JWTClaimsSet
         assertThat("Correct authentication method value", claimsClientB.getClaim("amr"), is(["idcard"]))
-        assertThat("Correct audience value", claimsClientB.audience[0], is(ClientStore.clientB.clientId))
+        assertThat("Correct audience value", claimsClientB.audience[0], is(ClientStore.mockB.clientId))
         assertThat("Correct subject value", claimsClientB.subject, is("EE38001085718"))
         assertThat("Correct given name", claimsClientB.getClaim("given_name"), is("JAAK-KRISTJAN"))
         assertThat("New session ID", claimsClientB.getClaim("sid"), not(is(claimsClientA.getClaim("sid"))))
@@ -159,17 +159,17 @@ class MainFlowSpec extends GovSsoOidcSpecification {
     @Tag("eidas")
     @Feature("BUSINESS_LOGIC")
     @Feature("LOGIN_REAUTHENTICATE_ENDPOINT")
-    def "Reauthenticate in client-B with high acr after acr discrepancy with client-A session"() {
+    def "Reauthenticate in mock client B with high acr after acr discrepancy with mock client A session"() {
         expect:
         Steps.authenticateWithEidasInGovSso(flow, "substantial", "C")
 
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
 
         Response reauthenticate = Steps.reauthenticateAfterAcrDiscrepancy(flow, oidcAuth)
 
         JWTClaimsSet claims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, reauthenticate.body.path("id_token")).JWTClaimsSet
         assertThat("Correct acr value in token", claims.getClaim("acr"), is("high"))
-        assertThat("Correct audience value", claims.audience[0], is(ClientStore.clientB.clientId))
+        assertThat("Correct audience value", claims.audience[0], is(ClientStore.mockB.clientId))
     }
 
     @Feature("BUSINESS_LOGIC")
@@ -179,9 +179,9 @@ class MainFlowSpec extends GovSsoOidcSpecification {
         Response createSession = Steps.authenticateWithIdCardInGovSso(flow)
         String idToken = createSession.path("id_token")
 
-        Response logout = Steps.logoutSingleClientSession(flow, idToken, ClientStore.clientA.postLogoutRedirectUri)
+        Response logout = Steps.logoutSingleClientSession(flow, idToken, ClientStore.mockA.postLogoutRedirectUri)
         assertThat("Correct status code", logout.statusCode, is(302))
-        assertThat("Correct redirect URL", logout.header("Location"), startsWith((ClientStore.clientA.postLogoutRedirectUri).toString()))
+        assertThat("Correct redirect URL", logout.header("Location"), startsWith((ClientStore.mockA.postLogoutRedirectUri).toString()))
     }
 
     @Feature("BUSINESS_LOGIC")
@@ -193,9 +193,9 @@ class MainFlowSpec extends GovSsoOidcSpecification {
         Response updateSession = Steps.updateSession(flow)
         String idToken2 = updateSession.body.path("id_token")
 
-        Response logout = Steps.logoutSingleClientSession(flow, idToken2, ClientStore.clientA.postLogoutRedirectUri)
+        Response logout = Steps.logoutSingleClientSession(flow, idToken2, ClientStore.mockA.postLogoutRedirectUri)
         assertThat("Correct status code", logout.statusCode, is(302))
-        assertThat("Correct redirect URL", logout.header("Location"), startsWith((ClientStore.clientA.postLogoutRedirectUri).toString()))
+        assertThat("Correct redirect URL", logout.header("Location"), startsWith((ClientStore.mockA.postLogoutRedirectUri).toString()))
     }
 
     @Feature("BUSINESS_LOGIC")
@@ -207,10 +207,10 @@ class MainFlowSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response initLogout = Steps.logout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri, flow.sessionService.fullLogoutEndSessionUrl)
+        Response initLogout = Steps.logout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri, flow.sessionService.fullLogoutEndSessionUrl)
         Response logoutVerifier = Steps.followRedirect(flow, initLogout)
         assertThat("Correct status code", logoutVerifier.statusCode, is(302))
-        assertThat("Correct redirect URL", logoutVerifier.header("Location"), startsWith((ClientStore.clientB.postLogoutRedirectUri).toString()))
+        assertThat("Correct redirect URL", logoutVerifier.header("Location"), startsWith((ClientStore.mockB.postLogoutRedirectUri).toString()))
     }
 
     @Feature("BUSINESS_LOGIC")
@@ -222,8 +222,8 @@ class MainFlowSpec extends GovSsoOidcSpecification {
         Response continueSession = Steps.continueWithExistingSession(flow)
         String idToken = continueSession.path("id_token")
 
-        Response initLogout = Steps.logout(flow, idToken, ClientStore.clientB.postLogoutRedirectUri, flow.sessionService.fullLogoutContinueSessionUrl)
+        Response initLogout = Steps.logout(flow, idToken, ClientStore.mockB.postLogoutRedirectUri, flow.sessionService.fullLogoutContinueSessionUrl)
         assertThat("Correct status code", initLogout.statusCode, is(302))
-        assertThat("Correct redirect URL", initLogout.header("Location"), startsWith((ClientStore.clientB.postLogoutRedirectUri).toString()))
+        assertThat("Correct redirect URL", initLogout.header("Location"), startsWith((ClientStore.mockB.postLogoutRedirectUri).toString()))
     }
 }

@@ -1,15 +1,18 @@
 package ee.ria.govsso.model
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
 import groovy.transform.Canonical
 import groovy.transform.EqualsAndHashCode
 
-@EqualsAndHashCode
+@EqualsAndHashCode(excludes = ['id', 'createdAt', 'updatedAt'])
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
 class Client {
+
+    String id
 
     @JsonProperty("client_id")
     String clientId
@@ -75,14 +78,39 @@ class Client {
     @JsonProperty("secured_app_session_max_duration")
     String securedAppSessionMaxDuration
 
+    @JsonProperty("access_token_lifespan")
+    String accessTokenLifespan
+
+    @JsonProperty("minimum_acr_value")
+    String minimumAcrValue
+
+    @JsonProperty("skip_user_consent_client_ids")
+    Set<String> skipUserConsentClientIds
+
+    @JsonProperty("paasuke_parameters")
+    String paasukeParameters
+
+    // Base64 encoded
+    @JsonProperty("client_logo")
+    String clientLogo
+
+    @JsonProperty("created_at")
+    String createdAt
+
+    @JsonProperty("updated_at")
+    String updatedAt
+
+    @JsonIgnore
     String getRedirectUri() {
         redirectUris.first()
     }
 
+    @JsonIgnore
     String getPostLogoutRedirectUri() {
         postLogoutRedirectUris.first()
     }
 
+    @JsonIgnore
     String getFullBaseUrl() {
         URI uri = URI.create(redirectUri)
         "${uri.scheme}://${uri.authority}"

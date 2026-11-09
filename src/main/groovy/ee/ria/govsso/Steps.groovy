@@ -32,7 +32,7 @@ class Steps {
     }
 
     @Step("Initialize authentication sequence in OIDC service with defaults")
-    static Response startAuthenticationInSsoOidc(Flow flow, Client client = ClientStore.clientA) {
+    static Response startAuthenticationInSsoOidc(Flow flow, Client client = ClientStore.mockA) {
         Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow, client)
         return startAuthenticationInSsoOidcWithParams(flow, paramsMap)
     }
@@ -122,7 +122,7 @@ class Steps {
     @Step("Get identity token response with defaults")
     static Response getTokenResponseWithDefaults(Flow flow,
                                                  Response response,
-                                                 Client client = ClientStore.clientA,
+                                                 Client client = ClientStore.mockA,
                                                  String tokenType = "id_token") {
         String authorizationCode = Utils.getParamValueFromResponseHeader(response, "code")
         Response token = Requests.webTokenBasicRequest(flow, authorizationCode, client)
@@ -132,7 +132,7 @@ class Steps {
         return token
     }
 
-    static Response tryUpdateSession(Flow flow, Client client = ClientStore.clientA, Map extraParams = [:]) {
+    static Response tryUpdateSession(Flow flow, Client client = ClientStore.mockA, Map extraParams = [:]) {
         Map params = [
                 grant_type   : "refresh_token",
                 refresh_token: flow.refreshToken
@@ -141,7 +141,7 @@ class Steps {
     }
 
     @Step("Update session")
-    static Response updateSession(Flow flow, Client client = ClientStore.clientA, Map extraParams = [:]) {
+    static Response updateSession(Flow flow, Client client = ClientStore.mockA, Map extraParams = [:]) {
         Response response = tryUpdateSession(flow, client, extraParams)
         response.then().statusCode(HttpStatus.SC_OK)
         attachTokensToReport(response, client)
@@ -176,7 +176,7 @@ class Steps {
     @Step("Follow redirects to token request")
     static Response followRedirectsToClientApplication(Flow flow,
                                                        Response response,
-                                                       Client client = ClientStore.clientA,
+                                                       Client client = ClientStore.mockA,
                                                        String tokenType = "id_token") {
         Response initLogin = followRedirect(flow, response)
         return followRedirectsToClientApplicationWithExistingSession(flow, initLogin, client, tokenType)
@@ -194,9 +194,9 @@ class Steps {
         return getTokenResponseWithDefaults(flow, consentVerifier, client, tokenType)
     }
 
-    @Step("Create initial session in GovSSO with Client-B with scope")
+    @Step("Create initial session in GovSSO with mock client B with scope")
     static Response authenticateInGovSsoWithScope(Flow flow, String scope = "openid representee.* representee_list") {
-        return authenticateInGovSsoWithScope(flow, ClientStore.clientB, scope)
+        return authenticateInGovSsoWithScope(flow, ClientStore.mockB, scope)
     }
 
     @Step("Create initial session in GovSSO with scope")
@@ -225,7 +225,7 @@ class Steps {
 
     @Step("Create initial session in GovSSO with ID-Card")
     static Response authenticateWithIdCardInGovSso(Flow flow,
-                                                   Client client = ClientStore.clientA,
+                                                   Client client = ClientStore.mockA,
                                                    String tokenType = "id_token") {
         Response oidcAuth = startAuthenticationInSsoOidc(flow, client)
         Response initLogin = startSessionInSessionService(flow, oidcAuth)
@@ -233,7 +233,7 @@ class Steps {
         return followRedirectsToClientApplication(flow, taraAuthentication, client, tokenType)
     }
 
-    @Step("Create initial session in GovSSO with ID-Card with client-A with custom ui_locales")
+    @Step("Create initial session in GovSSO with ID-Card with mock client A with custom ui_locales")
     static Response authenticateWithIdCardInGovSsoWithUiLocales(Flow flow, String uiLocales) {
         Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow)
         paramsMap << [ui_locales: uiLocales]
@@ -243,7 +243,7 @@ class Steps {
         return followRedirectsToClientApplication(flow, taraAuthentication)
     }
 
-    @Step("Create initial session in GovSSO with eIDAS with client-A")
+    @Step("Create initial session in GovSSO with eIDAS with mock client A")
     static Response authenticateWithEidasInGovSso(Flow flow, String acrValue, String eidasLoa) {
         Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow)
         paramsMap << [acr_values: acrValue]
@@ -253,7 +253,7 @@ class Steps {
         return followRedirectsToClientApplication(flow, taraAuthentication)
     }
 
-    @Step("Create initial session in GovSSO with eIDAS with client-A with custom ui_locales")
+    @Step("Create initial session in GovSSO with eIDAS with mock client A with custom ui_locales")
     static Response authenticateWithEidasInGovSsoWithUiLocales(Flow flow, String acrValue, String eidasLoa, uiLocales) {
         Map paramsMap = OpenIdUtils.getAuthorizationParameters(flow)
         paramsMap << [ui_locales: uiLocales,
@@ -265,7 +265,7 @@ class Steps {
     }
 
     @Step("Use existing session to authenticate to another client")
-    static Response continueWithExistingSession(Flow flow, Client client = ClientStore.clientB) {
+    static Response continueWithExistingSession(Flow flow, Client client = ClientStore.mockB) {
         Response oidcAuth = startAuthenticationInSsoOidc(flow, client)
         if (client.isUserConsentRequired != Boolean.TRUE) {
             // No consent screen
@@ -308,9 +308,9 @@ class Steps {
         return followRedirect(flow, initLogout)
     }
 
-    @Step("Initialize logout with session for client-A")
+    @Step("Initialize logout with session for mock client A")
     static Response logoutSingleClientSession(Flow flow) {
-        Response oidcLogout = startLogout(flow, flow.idToken, ClientStore.clientA.postLogoutRedirectUri)
+        Response oidcLogout = startLogout(flow, flow.idToken, ClientStore.mockA.postLogoutRedirectUri)
         Response initLogout = followRedirect(flow, oidcLogout)
         return followRedirect(flow, initLogout)
     }
@@ -337,7 +337,7 @@ class Steps {
         Response oidcAuth2 = followRedirect(flow, reauthenticate)
         Response initLogin2 = followRedirect(flow, oidcAuth2)
         Response taraAuthentication = TaraSteps.authenticateWithIdCardInTARA(flow, initLogin2)
-        return followRedirectsToClientApplication(flow, taraAuthentication, ClientStore.clientB)
+        return followRedirectsToClientApplication(flow, taraAuthentication, ClientStore.mockB)
     }
 
     // The access token is only a JWT when the client is configured for it.

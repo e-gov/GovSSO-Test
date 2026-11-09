@@ -32,11 +32,11 @@ class ParallelSessionSpec extends GovSsoOidcSpecification {
         String refreshToken2 = session2.path("refresh_token")
         JWTClaimsSet claims2 = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow2, idToken2).JWTClaimsSet
 
-        Response session1Update = Steps.updateSession(flow, ClientStore.clientA, [refresh_token: refreshToken1])
+        Response session1Update = Steps.updateSession(flow, ClientStore.mockA, [refresh_token: refreshToken1])
         String idToken1Update = session1Update.path("id_token")
         JWTClaimsSet claims1Update = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, idToken1Update).JWTClaimsSet
 
-        Response session2Update = Steps.updateSession(flow2, ClientStore.clientA, [refresh_token: refreshToken2])
+        Response session2Update = Steps.updateSession(flow2, ClientStore.mockA, [refresh_token: refreshToken2])
         String idToken2Update = session2Update.path("id_token")
         JWTClaimsSet claims2Update = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow2, idToken2Update).JWTClaimsSet
 
@@ -56,13 +56,13 @@ class ParallelSessionSpec extends GovSsoOidcSpecification {
 
         Response session2 = Steps.authenticateWithIdCardInGovSso(flow2)
         String idToken2 = session2.path("id_token")
-        Response logout = Steps.logoutSingleClientSession(flow2, idToken2, ClientStore.clientA.postLogoutRedirectUri)
+        Response logout = Steps.logoutSingleClientSession(flow2, idToken2, ClientStore.mockA.postLogoutRedirectUri)
 
-        Response session1Update = Steps.updateSession(flow, ClientStore.clientA, [refresh_token: refreshToken1])
+        Response session1Update = Steps.updateSession(flow, ClientStore.mockA, [refresh_token: refreshToken1])
         String idToken1Update = session1Update.body.path("id_token")
         JWTClaimsSet claims1Update = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, idToken1Update).JWTClaimsSet
 
-        assertThat("Correct logout redirect URL", logout.getHeader("Location"), startsWith(ClientStore.clientA.postLogoutRedirectUri.toString()))
+        assertThat("Correct logout redirect URL", logout.getHeader("Location"), startsWith(ClientStore.mockA.postLogoutRedirectUri.toString()))
         assertThat("Correct status code", session1Update.getStatusCode(), is(200))
         assertThat("Correct session ID after update", claims1.getClaim("sid"), is(claims1Update.getClaim("sid")))
     }
@@ -76,7 +76,7 @@ class ParallelSessionSpec extends GovSsoOidcSpecification {
         Response session2 = Steps.authenticateWithIdCardInGovSso(flow2)
         String refreshToken2 = session2.path("refresh_token")
 
-        Response UpdateResponse = Steps.tryUpdateSession(flow, ClientStore.clientA, [refresh_token: refreshToken2])
+        Response UpdateResponse = Steps.tryUpdateSession(flow, ClientStore.mockA, [refresh_token: refreshToken2])
 
         assertThat("Correct HTTP status code", UpdateResponse.getStatusCode(), is(400))
         assertThat("Correct error", UpdateResponse.jsonPath().getString("error"), is("USER_INPUT"))

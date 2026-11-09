@@ -146,16 +146,16 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
 
     def "Auth handover token request fails for a client without the handover capability configured"() {
         given: "Create session with DEFAULT client"
-        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.clientA)
+        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockA)
 
         when:
-        Response tokenResponse = Steps.tryGetHandoverToken(flow, ClientStore.clientA)
+        Response tokenResponse = Steps.tryGetHandoverToken(flow, ClientStore.mockA)
 
         then:
         HydraErrorValidator.validate(tokenResponse, HydraError.INVALID_SCOPE, authHandoverScopeNotAllowed(AUTH_HANDOVER_SCOPE))
 
         and: "The rejected request did not consume the refresh token"
-        Response retry = Steps.tryUpdateSession(flow, ClientStore.clientA)
+        Response retry = Steps.tryUpdateSession(flow, ClientStore.mockA)
         assertThat("Session update succeeds with the same refresh token", retry.statusCode, is(HttpStatus.SC_OK))
     }
 
@@ -175,11 +175,11 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
 
         when: "Authenticate in a web client with the handover token"
-        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         JWTClaimsSet webClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, webSession.path("id_token")).JWTClaimsSet
 
         then: "User and authentication data are carried over into a new session"
-        assertThat("Correct audience value", webClaims.audience[0], is(ClientStore.clientA.clientId))
+        assertThat("Correct audience value", webClaims.audience[0], is(ClientStore.mockA.clientId))
         assertThat("Same subject value", webClaims.subject, is(appClaims.subject))
         assertThat("Same given name value", webClaims.getClaim("given_name"), is(appClaims.getClaim("given_name")))
         assertThat("Same family name value", webClaims.getClaim("family_name"), is(appClaims.getClaim("family_name")))
@@ -195,7 +195,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
 
         when:
-        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientB, handoverToken)
+        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockB, handoverToken)
 
         then: "The ID token marks the session as initiated by the app"
         JWTClaimsSet webClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, webSession.path("id_token")).JWTClaimsSet
@@ -215,11 +215,11 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
 
         when: "Authenticate with the handover token in a web client that requests the phone scope"
-        Map paramsMap = OpenIdUtils.getAuthorizationParametersWithScope(webFlow, ClientStore.clientA, "openid phone")
+        Map paramsMap = OpenIdUtils.getAuthorizationParametersWithScope(webFlow, ClientStore.mockA, "openid phone")
         paramsMap << [(Steps.AUTH_HANDOVER_TOKEN_PARAM): handoverToken]
         Response webOidcAuth = Steps.startAuthenticationInSsoOidcWithParams(webFlow, paramsMap)
         Response webInitLogin = Steps.followRedirect(webFlow, webOidcAuth)
-        Response webSession = Steps.followRedirectsToClientApplicationWithExistingSession(webFlow, webInitLogin, ClientStore.clientA)
+        Response webSession = Steps.followRedirectsToClientApplicationWithExistingSession(webFlow, webInitLogin, ClientStore.mockA)
 
         then:
         JWTClaimsSet webClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, webSession.path("id_token")).JWTClaimsSet
@@ -236,7 +236,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
 
         when: "Authenticate with the handover token in a web client that issues JWT access tokens"
-        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientB, handoverToken)
+        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockB, handoverToken)
 
         then:
         JWTClaimsSet idTokenClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, webSession.path("id_token")).JWTClaimsSet
@@ -245,7 +245,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         assertThat("Same auth_time in access token", accessTokenClaims.getClaim("auth_time"), is(appClaims.getClaim("auth_time")))
 
         when: "Update the handed over session"
-        Response webUpdate = Steps.updateSession(webFlow, ClientStore.clientB)
+        Response webUpdate = Steps.updateSession(webFlow, ClientStore.mockB)
 
         then:
         JWTClaimsSet updatedIdTokenClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, webUpdate.path("id_token")).JWTClaimsSet
@@ -260,10 +260,10 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
         // The handover request rotates the app's refresh token, so capture it only afterwards.
         String appRefreshToken = flow.refreshToken
-        Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
 
         when:
-        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.clientA)
+        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.mockA)
         Response appUpdate = Steps.tryUpdateSession(flow, ClientStore.mockSecuredApp, [refresh_token: appRefreshToken])
 
         then:
@@ -321,7 +321,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         assertThat("Correct scope in the second handover token", secondHandoverToken.getClaim("scope"), is(AUTH_HANDOVER_SCOPE))
 
         and: "The second handover token can still create a web session"
-        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, secondToken)
+        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, secondToken)
         assertThat("Handover is successful", webSession.statusCode, is(HttpStatus.SC_OK))
     }
 
@@ -330,17 +330,17 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         Response appSession = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
         // The handover must complete inside this window.
         long remainingSeconds = 10
-        Duration window = Utils.parseDuration(ClientStore.clientA.securedAppSessionMaxDuration)
+        Duration window = Utils.parseDuration(ClientStore.mockA.securedAppSessionMaxDuration)
         ageAppAuthentication(appSession, window.minusSeconds(remainingSeconds))
 
         and: "Session handed over to a web client while still inside the window"
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
-        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         assertThat("Handover is successful", webSession.statusCode, is(HttpStatus.SC_OK))
 
         when: "The window lapses, while the handed over session itself is only seconds old"
         sleep((remainingSeconds) * 1000)
-        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.clientA)
+        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.mockA)
 
         then: "The handed over session is bounded by the client's window from the original authentication"
         HydraErrorValidator.validate(webUpdate, HydraError.TOKEN_HOOK_REJECTION,
@@ -351,14 +351,14 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         given: "App session handed over to a web client"
         Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
-        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         JWTClaimsSet webClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, webSession.path("id_token")).JWTClaimsSet
 
         and: "Handover aged beyond the session max duration, while the app authentication stays inside the client's window"
         SqlQueries.ageAuthHandover(sql, webClaims.getClaim("sid") as String, Duration.ofHours(13))
 
         when:
-        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.clientA)
+        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.mockA)
 
         then: "The handed over session is bounded by the session max duration from the handover"
         HydraErrorValidator.validate(webUpdate, HydraError.TOKEN_HOOK_REJECTION,
@@ -372,18 +372,18 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         // Make sure there is a detectible time difference.
         sleep(2000)
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
-        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Response webSession = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         JWTClaimsSet webClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, webSession.path("id_token")).JWTClaimsSet
 
         when: "Continue the handed over session into a second web client in the same browser"
-        Response secondSession = Steps.continueWithExistingSession(webFlow, ClientStore.clientB)
+        Response secondSession = Steps.continueWithExistingSession(webFlow, ClientStore.mockB)
 
         then: "The session is continued, not restarted"
         assertThat("Correct HTTP status code", secondSession.statusCode, is(HttpStatus.SC_OK))
 
         and: "The second client joins the same session"
         JWTClaimsSet secondClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(webFlow, secondSession.path("id_token")).JWTClaimsSet
-        assertThat("Correct audience value", secondClaims.audience[0], is(ClientStore.clientB.clientId))
+        assertThat("Correct audience value", secondClaims.audience[0], is(ClientStore.mockB.clientId))
         assertThat("Same subject value", secondClaims.subject, is(webClaims.subject))
         assertThat("Same session ID", secondClaims.getClaim("sid"), is(webClaims.getClaim("sid")))
         assertThat("App's auth_time value", secondClaims.getClaim("auth_time"), is(appClaims.getClaim("auth_time")))
@@ -393,13 +393,13 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         given: "App session handed over to a web client"
         Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
-        Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
 
         when: "Log out of the app session"
         Steps.logoutSingleClientSession(flow, flow.idToken, ClientStore.mockSecuredApp.postLogoutRedirectUri)
 
         and: "Update web session"
-        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.clientA)
+        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.mockA)
 
         then: "Handed over web session survives"
         assertThat("Web session can still be updated", webUpdate.statusCode, is(HttpStatus.SC_OK))
@@ -410,10 +410,10 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
         String appRefreshToken = flow.refreshToken
-        Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
 
         when: "Log out of the handed over web session"
-        Steps.logoutSingleClientSession(webFlow, webFlow.idToken, ClientStore.clientA.postLogoutRedirectUri)
+        Steps.logoutSingleClientSession(webFlow, webFlow.idToken, ClientStore.mockA.postLogoutRedirectUri)
 
         and: "Update app session"
         Response appUpdate = Steps.tryUpdateSession(flow, ClientStore.mockSecuredApp, [refresh_token: appRefreshToken])
@@ -429,7 +429,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         Steps.logoutSingleClientSession(flow, flow.idToken, ClientStore.mockSecuredApp.postLogoutRedirectUri)
 
         when:
-        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
 
         then:
         ErrorValidator.validate(initLogin, ErrorMessage.USER_INPUT)
@@ -441,7 +441,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         String accessToken = Steps.updateSession(flow, ClientStore.mockSecuredApp).path("access_token")
 
         when:
-        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.clientA, accessToken)
+        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.mockA, accessToken)
 
         then:
         ErrorValidator.validate(initLogin, ErrorMessage.USER_INVALID_OIDC_REQUEST)
@@ -452,7 +452,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         String forgedToken = craftForgedHandoverToken()
 
         when:
-        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.clientA, forgedToken)
+        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.mockA, forgedToken)
 
         then:
         ErrorValidator.validate(initLogin, ErrorMessage.USER_INVALID_OIDC_REQUEST)
@@ -460,18 +460,18 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
 
     def "Authentication with #reason auth handover token is rejected without ending the existing session"() {
         given: "Existing web session"
-        Steps.authenticateWithIdCardInGovSso(webFlow, ClientStore.clientA)
+        Steps.authenticateWithIdCardInGovSso(webFlow, ClientStore.mockA)
         String existingRefreshToken = webFlow.refreshToken
 
         when: "Forced logout attempt with an invalid token"
-        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.clientB, handoverToken)
+        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.mockB, handoverToken)
 
         then: "The request is rejected without restarting authentication"
         ErrorValidator.validate(initLogin, expectedError, "/login/init")
 
         and: "The existing session survives"
         assertThat("Existing session can still be updated",
-                Steps.tryUpdateSession(webFlow, ClientStore.clientA, [refresh_token: existingRefreshToken]).statusCode, is(HttpStatus.SC_OK))
+                Steps.tryUpdateSession(webFlow, ClientStore.mockA, [refresh_token: existingRefreshToken]).statusCode, is(HttpStatus.SC_OK))
 
         where:
         reason        | handoverToken              || expectedError
@@ -491,7 +491,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         sleep(lifetime + 2000)
 
         when:
-        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
 
         then:
         ErrorValidator.validate(initLogin, ErrorMessage.USER_INVALID_OIDC_REQUEST)
@@ -501,13 +501,13 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         given:
         Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
-        Response firstUse = Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Response firstUse = Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         assertThat("First handover is successful", firstUse.statusCode, is(HttpStatus.SC_OK))
 
         when: "Reuse the same token in another browser"
         Flow replayFlow = new Flow()
         wireFlow(replayFlow)
-        Response initLogin = Steps.startAuthenticationWithHandoverToken(replayFlow, ClientStore.clientA, handoverToken)
+        Response initLogin = Steps.startAuthenticationWithHandoverToken(replayFlow, ClientStore.mockA, handoverToken)
 
         then:
         ErrorValidator.validate(initLogin, ErrorMessage.USER_INPUT)
@@ -556,7 +556,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
             ageAppAuthentication(appSession, appAuthAge as Duration)
         }
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
-        Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         String webRefreshToken = webFlow.refreshToken
 
         when: "Continue the handed over session into the target client"
@@ -575,7 +575,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
                 initLogin.detailedCookie("__Host-ory_hydra_session").expiryDate, lessThan(new Date()))
 
         and: "The handed over session is terminated"
-        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.clientA, [refresh_token: webRefreshToken])
+        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.mockA, [refresh_token: webRefreshToken])
         HydraErrorValidator.validate(webUpdate, HydraError.INVALID_GRANT)
 
         where:
@@ -594,7 +594,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
 
         and: "Session handed over to a web client"
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
-        Steps.authenticateWithHandoverToken(webFlow, ClientStore.clientA, handoverToken)
+        Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         String webRefreshToken = webFlow.refreshToken
 
         and: "Continuation view opened for the target client while still inside the window"
@@ -620,7 +620,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
                 continueSession.detailedCookie("__Host-ory_hydra_session").expiryDate, lessThan(new Date()))
 
         and: "The handed over session is terminated"
-        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.clientA, [refresh_token: webRefreshToken])
+        Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.mockA, [refresh_token: webRefreshToken])
         HydraErrorValidator.validate(webUpdate, HydraError.INVALID_GRANT)
     }
 

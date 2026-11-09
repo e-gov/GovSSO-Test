@@ -60,7 +60,7 @@ class SecuredAppSpec extends GovSsoOidcSpecification {
         String appRefreshToken = flow.refreshToken
 
         when: "Start an authentication with a default client in the same browser"
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientA)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockA)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
 
         then: "The secured app session is not offered for continuation, reauthentication in TARA is required"
@@ -69,7 +69,7 @@ class SecuredAppSpec extends GovSsoOidcSpecification {
 
         when: "Complete the authentication"
         Response taraAuthentication = TaraSteps.authenticateWithIdCardInTARA(flow, initLogin)
-        Response webSession = Steps.followRedirectsToClientApplication(flow, taraAuthentication, ClientStore.clientA)
+        Response webSession = Steps.followRedirectsToClientApplication(flow, taraAuthentication, ClientStore.mockA)
 
         then: "A new session is created instead of continuing the secured app session"
         JWTClaimsSet webClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, webSession.path("id_token")).JWTClaimsSet
@@ -103,7 +103,7 @@ class SecuredAppSpec extends GovSsoOidcSpecification {
     @Feature("LOGIN_INIT_ENDPOINT")
     def "Given authentication in default client, then authentication in secured app client creates a new session"() {
         given:
-        Response webSession = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.clientA)
+        Response webSession = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockA)
         JWTClaimsSet webClaims = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, webSession.path("id_token")).JWTClaimsSet
 
         when: "Authenticate with the secured app client in the same browser"
@@ -131,7 +131,7 @@ class SecuredAppSpec extends GovSsoOidcSpecification {
     @Feature("LOGIN_INIT_ENDPOINT")
     def "Given authentication in default client, then abandoned authentication in secured app client terminates the existing session"() {
         given:
-        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.clientA)
+        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockA)
         String webRefreshToken = flow.refreshToken
 
         when: "Secured app authentication is started, but abandoned before authenticating in TARA"
@@ -147,15 +147,15 @@ class SecuredAppSpec extends GovSsoOidcSpecification {
                 initLogin.detailedCookie("__Host-ory_hydra_session").expiryDate, lessThan(new Date()))
 
         and: "The existing web session is terminated"
-        Response webUpdate = Steps.tryUpdateSession(flow, ClientStore.clientA, [refresh_token: webRefreshToken])
+        Response webUpdate = Steps.tryUpdateSession(flow, ClientStore.mockA, [refresh_token: webRefreshToken])
         HydraErrorValidator.validate(webUpdate, HydraError.INVALID_GRANT)
     }
 
     @Feature("LOGIN_CONTINUE_SESSION_ENDPOINT")
     def "Given authentication in default client, then continuing session in secured app client fails"() {
         given: "Existing web session and a valid CSRF token from its session continuation view"
-        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.clientA)
-        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.clientB)
+        Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockA)
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow, ClientStore.mockB)
         Response initLogin = Steps.followRedirect(flow, oidcAuth)
         String csrf = initLogin.htmlPath().get("**.find {it.@name == '_csrf'}.@value")
 

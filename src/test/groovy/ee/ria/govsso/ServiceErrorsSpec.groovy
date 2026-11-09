@@ -16,7 +16,7 @@ class ServiceErrorsSpec extends GovSsoSpecification {
     @Feature("ERROR_CONTENT_JSON")
     def "OIDC service error response JSON"() {
         expect:
-        Client invalidClient = new Client(clientId: "invalid-client-id", redirectUris: ClientStore.clientA.redirectUris)
+        Client invalidClient = new Client(clientId: "invalid-client-id", redirectUris: ClientStore.mockA.redirectUris)
         Map<String, String> paramsMap = OpenIdUtils.getAuthorizationParameters(flow, invalidClient)
         Response oidcAuth = Steps.startAuthenticationInSsoOidcWithParams(flow, paramsMap)
         Response oidcError = Steps.followRedirect(flow, oidcAuth)

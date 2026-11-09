@@ -35,3 +35,4 @@ build/
 allure-results/
 .allure
 .env
+/local-conf/

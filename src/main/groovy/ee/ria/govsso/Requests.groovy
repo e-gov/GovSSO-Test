@@ -254,7 +254,7 @@ class Requests {
     @Step("Get token with defaults")
     static Response webTokenBasicRequest(Flow flow,
                                          String authorizationCode,
-                                         Client client = ClientStore.clientA) {
+                                         Client client = ClientStore.mockA) {
         return given()
                 .urlEncodingEnabled(true)
                 .params([grant_type  : "authorization_code",
@@ -267,7 +267,7 @@ class Requests {
     @Step("Get token client_secret_post")
     static Response webTokenPostRequest(Flow flow,
                                         String authorizationCode,
-                                        Client client = ClientStore.clientF) {
+                                        Client client = ClientStore.mockSecretPost) {
         return given()
                 .params([grant_type   : "authorization_code",
                          redirect_uri : client.redirectUri,
@@ -279,7 +279,7 @@ class Requests {
     }
 
     @Step("Post token request")
-    static Response tokenRequest(Flow flow, Map params, Client client = ClientStore.clientA) {
+    static Response tokenRequest(Flow flow, Map params, Client client = ClientStore.mockA) {
         return given()
                 .urlEncodingEnabled(true)
                 // Rest-Assured filters out form params with null value, but Allure is not able to handle them.
@@ -289,7 +289,7 @@ class Requests {
     }
 
     @Step("Get session update response with client_secret_post")
-    static Response getSessionUpdateWebTokenWithClientSecretPost(Flow flow, String refreshToken, Client client = ClientStore.clientF) {
+    static Response getSessionUpdateWebTokenWithClientSecretPost(Flow flow, String refreshToken, Client client = ClientStore.mockSecretPost) {
         return given()
                 .urlEncodingEnabled(true)
                 .formParams([grant_type   : "refresh_token",
