@@ -38,6 +38,19 @@ class SessionServiceSpec extends GovSsoOidcSpecification {
         assertThat("Query parameters contain acr_values", initLogin.getHeader("location").contains("acr_values"))
     }
 
+    @Feature("LOGIN_INIT_ENDPOINT")
+    def "Login init request with more than 10 languages in Accept-Language header"() {
+        given:
+        Response oidcAuth = Steps.startAuthenticationInSsoOidc(flow)
+
+        when:
+        Map headers = ["Accept-Language": Utils.ACCEPT_LANGUAGE_11_LOCALES]
+        Response initLogin = Requests.getRequestWithHeadersAndParams(flow, oidcAuth.header("location"), headers, [:])
+
+        then:
+        assertThat("Correct HTTP status code", initLogin.statusCode, is(302))
+    }
+
     @Tag("eidas")
     @Feature("LOGIN_INIT_ENDPOINT")
     def "Eidas authentication with insufficient Loa '#loa' fails with minimum_acr_value #minimumAcrValue and acr_values #acrValues"() {

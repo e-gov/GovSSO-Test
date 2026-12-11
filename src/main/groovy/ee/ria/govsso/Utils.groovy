@@ -27,6 +27,9 @@ class Utils {
 
     private static final Pattern DURATION_PATTERN = ~/^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/
 
+    // More than Tomcat's default limit of 10 locales.
+    static final String ACCEPT_LANGUAGE_11_LOCALES = "et-EE,et;q=0.9,en-GB;q=0.8,en;q=0.7,fr-FR;q=0.6,fr;q=0.5,ru-RU;q=0.4,ru;q=0.3,el-GR;q=0.2,el;q=0.1,en-US;q=0.1"
+
     static Map setParameter(Map hashMap, Object param, Object paramValue) {
         if (!(param instanceof Wildcard)) {
             if (!(paramValue instanceof Wildcard)) {
