@@ -74,6 +74,7 @@ Description of values:
 | sessionservice.consentUrl               | /consent/init                                     | Service consent selection endpoint.                    |
 | sessionservice.consentConfirmUrl        | /auth/consent/confirm                             | Service consent confirmation endpoint.                 |
 | sessionservice.sessions                 | /admin/sessions                                   | Service sessions endpoint.                             |
+| sessionservice.apiKey                   | secret                                            | Service API key.                                       |
 | inproxyservice.protocol                 | https                                             | Service protocol.                                      |
 | inproxyservice.host                     | inproxy.localhost                                 | Service host.                                          |
 | inproxyservice.port                     | 13443                                             | Service port.                                          |

@@ -22,4 +22,6 @@ interface SessionServiceConf extends NodeServiceConf {
     String taraCallbackUrl()
 
     String sessionsUrl()
+
+    String apiKey()
 }

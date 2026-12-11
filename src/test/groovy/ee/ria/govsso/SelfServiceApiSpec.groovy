@@ -4,24 +4,28 @@ import com.nimbusds.jwt.JWTClaimsSet
 import ee.ria.govsso.database.DatabaseConnection
 import ee.ria.govsso.database.SqlQueries
 import ee.ria.govsso.model.ErrorMessage
+import ee.ria.govsso.step.SessionAdminSteps
 import ee.ria.govsso.util.ErrorValidator
 import io.qameta.allure.Feature
 import io.restassured.response.Response
 import spock.lang.Isolated
 import spock.lang.Unroll
 
+import java.net.http.HttpResponse
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 
+import static ee.ria.govsso.util.ServiceUrls.INPROXY_SERVICE
+import static ee.ria.govsso.util.ServiceUrls.SESSION_SERVICE
 import static org.hamcrest.MatcherAssert.assertThat
 import static org.hamcrest.Matchers.*
 
 @Isolated
 class SelfServiceApiSpec extends GovSsoOidcSpecification {
 
-    static final SUBJECT_ENDPOINT = "/EE38001085718"
-    static final NONVALID_SESSION_UUID = "/76474092-655e-4897-8aba-d6bb568fee4d"
+    static final SUBJECT = "EE38001085718"
+    static final NONVALID_SESSION_UUID = "76474092-655e-4897-8aba-d6bb568fee4d"
 
     private static final String WINDOWS_CHROME_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
     private static final String ANDROID_CHROME_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36"
@@ -36,13 +40,13 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
 
     def setupSpec() {
         DatabaseConnection.getSql(new Flow()).withCloseable { setupSql ->
-            SqlQueries.deleteFlowsForSubject(setupSql, "EE38001085718")
+            SqlQueries.deleteFlowsForSubject(setupSql, SUBJECT)
         }
     }
 
     def setup() {
         wireFlow(flow2)
-        Requests.deleteRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        SessionAdminSteps.deleteSessions(flow, SUBJECT)
     }
 
     @Feature("SELF_SERVICE_API")
@@ -61,10 +65,9 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Instant lastUpdatedAt = expiresAt.minusSeconds(900)
 
         when: "GET session information"
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "GET request is successful and correct response payload is returned"
-        assertThat("Correct status code", sessionInfo.statusCode(), is(200))
         assertThat("User has a single session with correct session ID", sessionInfo.path("session_id").toString(), is(sessionId))
         assertThat("Authenticated_at is present", sessionInfo.path("authenticated_at[0]").toString(), is(authenticatedAt.toString()))
         assertThat("Ip_info is present", sessionInfo.path("ip_infos[0]"), hasSize(1))
@@ -85,7 +88,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.authenticateWithIdCardInGovSso(flow)
 
         when: "GET session information"
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "Device info reflects the user agent"
         assertThat("Correct user_agent", sessionInfo.path("user_agent[0]"), is(userAgent))
@@ -110,7 +113,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.authenticateWithIdCardInGovSso(flow)
 
         when: "GET session information"
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "ip_country reflects the expected value"
         assertThat("Correct ip_country", sessionInfo.path("ip_infos[0][0].country"), is(expectedCountry))
@@ -137,7 +140,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         String session2Id = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow2, session2.path("id_token").toString()).JWTClaimsSet.getClaim("sid")
 
         when: "GET session information"
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "Each session reflects its own device info"
         assertThat("Desktop user_agent", sessionInfo.path("find { it.session_id == '${session1Id}' }.user_agent"), is(WINDOWS_CHROME_USER_AGENT))
@@ -155,7 +158,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.authenticateWithIdCardInGovSso(flow)
 
         and: "GET session information"
-        Response sessionInfo1 = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo1 = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         //Sleep for 1 second to avoid session update finishing during the same second the original session was created.
         sleep 1000
@@ -164,7 +167,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.updateSession(flow)
 
         when: "GET updated session information"
-        Response sessionInfo2 = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo2 = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "Session information is updated correctly"
         assertThat("authenticated_at stays the same", sessionInfo2.path("authenticated_at[0]").toString(), is(sessionInfo1.path("authenticated_at[0]").toString()))
@@ -179,7 +182,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.authenticateWithIdCardInGovSso(flow)
 
         and: "GET session information"
-        Response sessionInfo1 = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo1 = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         //Sleep for 1 second to avoid session continuation finishing during the same second the original session was created.
         sleep 1000
@@ -188,7 +191,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.continueWithExistingSession(flow, ClientStore.clientA)
 
         when: "GET updated session information"
-        Response sessionInfo2 = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo2 = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "Session information is updated correctly"
         assertThat("Authenticated_at stays the same", sessionInfo2.path("authenticated_at[0]").toString(), is(sessionInfo1.path("authenticated_at[0]").toString()))
@@ -211,7 +214,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         sleep 1000
 
         when: "GET session information"
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
         List<Map> services = sessionInfo.path("services[0]")
         Map serviceA = services.find { it.client_names.et == "Teenusenimi A" }
         Map serviceB = services.find { it.client_names.et == "Teenusenimi B" }
@@ -247,10 +250,9 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
 
         when: "GET session information"
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "The service has no expiry and was last updated at its authentication"
-        assertThat("Correct status code", sessionInfo.statusCode(), is(200))
         assertThat("Session has a single service", sessionInfo.path("services[0]"), hasSize(1))
         assertThat("Services.authenticated_at is present", sessionInfo.path("services.authenticated_at[0][0]"), notNullValue())
         assertThat("Services.expires_at is null", sessionInfo.path("services.expires_at[0][0]"), nullValue())
@@ -273,11 +275,10 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         String session2Id = [claims2.getClaim("sid")]
 
         when: "DELETE specific session and request users' sessions information"
-        Response delete = Requests.deleteRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT + "/" + session1Id)
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        SessionAdminSteps.deleteSession(flow, SUBJECT, session1Id)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "DELETE request is successful and user's other session stays active"
-        assertThat("DELETE request is successful", delete.statusCode(), is(200))
         assertThat("Users' sessions do not include deleted session", sessionInfo.path("session_id"), not(hasItem(session1Id)))
         assertThat("Users' sessions include still active session", sessionInfo.path("session_id").toString(), is(session2Id))
     }
@@ -289,11 +290,10 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Steps.authenticateWithIdCardInGovSso(flow2)
 
         when: "DELETE all sessions for user"
-        Response delete = Requests.deleteRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
-        Response sessionInfo = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        SessionAdminSteps.deleteSessions(flow, SUBJECT)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "DELETE request is successful and user has no active sessions"
-        assertThat("Correct status code", delete.statusCode(), is(200))
         assertThat("User has no active sessions", sessionInfo.body.asString(), is("[]"))
     }
 
@@ -301,27 +301,27 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     @Feature("SELF_SERVICE_API")
     def "DELETE nonexistent sessions"() {
         when: "DELETE #endpointDescription for user"
-        Response sessions = Requests.getRequest(flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
-        Response delete = Requests.deleteRequest(flow.sessionService.baseSessionsUrl + endpoint)
+        Response sessions = SessionAdminSteps.getSessions(flow, SUBJECT)
+        sessionId ? SessionAdminSteps.deleteSession(flow, SUBJECT, sessionId) : SessionAdminSteps.deleteSessions(flow, SUBJECT)
 
         then: "User has no active sessions and DELETE request is successful"
         assertThat("User has no active sessions", sessions.body.asString(), is("[]"))
-        assertThat("Correct status code", delete.statusCode(), is(200))
 
         where:
-        endpoint                                 | endpointDescription
-        SUBJECT_ENDPOINT                         | "all sessions"
-        SUBJECT_ENDPOINT + NONVALID_SESSION_UUID | "specific session"
+        sessionId             | endpointDescription
+        null                  | "all sessions"
+        NONVALID_SESSION_UUID | "specific session"
     }
 
     @Unroll
     @Feature("SELF_SERVICE_API")
     def "Unsupported request type: #requestType for specific session endpoint returns error"() {
         when: "Request session endpoint with unsupported request type"
-        Response response = Requests.requestWithType(requestType, flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT + NONVALID_SESSION_UUID)
+        String path = "/${SUBJECT}/${NONVALID_SESSION_UUID}"
+        Response response = SessionAdminSteps.requestWithType(flow, requestType, flow.sessionService.baseSessionsUrl + path)
 
         then: "Request type: #requestType is unsuccessful and correct error information is returned"
-        ErrorValidator.validate(response, ErrorMessage.TECHNICAL_GENERAL, flow.sessionService.sessionsUrl + SUBJECT_ENDPOINT + NONVALID_SESSION_UUID)
+        ErrorValidator.validate(response, ErrorMessage.TECHNICAL_GENERAL, flow.sessionService.sessionsUrl + path)
 
         where:
         requestType | _
@@ -335,15 +335,94 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     @Feature("SELF_SERVICE_API")
     def "Unsupported request type: #requestType for subject endpoint returns error"() {
         when: "Request sessions endpoint with unsupported request type"
-        Response sessions = Requests.requestWithType(requestType, flow.sessionService.baseSessionsUrl + SUBJECT_ENDPOINT)
+        Response sessions = SessionAdminSteps.requestWithType(flow, requestType, flow.sessionService.baseSessionsUrl + "/${SUBJECT}")
 
         then: "Request type: #requestType is unsuccessful and correct error information is returned"
-        ErrorValidator.validate(sessions, ErrorMessage.TECHNICAL_GENERAL, flow.sessionService.sessionsUrl + SUBJECT_ENDPOINT)
+        ErrorValidator.validate(sessions, ErrorMessage.TECHNICAL_GENERAL, flow.sessionService.sessionsUrl + "/${SUBJECT}")
 
         where:
         requestType | _
         "POST"      | _
         "PATCH"     | _
         "PUT"       | _
+    }
+
+    @Feature("SELF_SERVICE_API")
+    def "#endpoint.method #endpoint.url with #credentials.description is unauthorized"() {
+        when: "Request session service admin endpoint"
+        Response response = Requests.requestWithType(endpoint.method, endpoint.url, credentials.headers)
+
+        then: "Request is rejected"
+        assertThat("Correct status code", response.statusCode(), is(401))
+        assertThat("Correct WWW-Authenticate header", response.header("WWW-Authenticate"), is("Bearer"))
+        assertThat("No cookies are set", response.cookies(), anEmptyMap())
+
+        where:
+        [endpoint, credentials] << [
+                [[method: "GET", url: "${SESSION_SERVICE.baseSessionsUrl}/${SUBJECT}"],
+                 [method: "DELETE", url: "${SESSION_SERVICE.baseSessionsUrl}/${SUBJECT}"],
+                 [method: "DELETE", url: "${SESSION_SERVICE.baseSessionsUrl}/${SUBJECT}/${NONVALID_SESSION_UUID}"],
+                 [method: "POST", url: SESSION_SERVICE.tokenRefreshUrl]],
+                [[description: "no API key", headers: [:]],
+                 [description: "untrusted API key", headers: [Authorization: "Bearer untrusted-api-key"]],
+                 [description: "API key without Bearer scheme", headers: [Authorization: SESSION_SERVICE.apiKey]],
+                 [description: "API key with Basic scheme", headers: [Authorization: "Basic " + SESSION_SERVICE.apiKey]]]
+        ].combinations()
+    }
+
+    @Feature("SELF_SERVICE_API")
+    def "DELETE sessions without API key does not end the session"() {
+        given: "Create a session"
+        Steps.authenticateWithIdCardInGovSso(flow)
+
+        when: "DELETE all sessions for user without API key"
+        Response delete = Requests.deleteRequest(flow.sessionService.baseSessionsUrl + "/${SUBJECT}")
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
+
+        then: "DELETE request is rejected and the session stays active"
+        assertThat("Correct status code", delete.statusCode(), is(401))
+        assertThat("User has a single session", sessionInfo.path("session_id"), hasSize(1))
+    }
+
+    @Feature("SELF_SERVICE_API")
+    def "Session service admin endpoint #path is not reachable through InProxy"() {
+        when: "Request admin endpoint through InProxy with a valid API key"
+        HttpResponse<String> response = SessionAdminSteps.rawPathRequestWithApiKey(flow, "GET", INPROXY_SERVICE.fullBaseUrl + path)
+
+        then:
+        assertThat("Correct HTTP status code", response.statusCode(), is(404))
+
+        where:
+        path << ["/admin",
+                 "/admin/sessions/${SUBJECT}",
+                 "/admin/token-refresh",
+                 "//admin/sessions/${SUBJECT}",
+                 "/admin;x/sessions/${SUBJECT}",
+                 "/%61dmin/sessions/${SUBJECT}"]
+    }
+
+    @Feature("SELF_SERVICE_API")
+    def "Sessions can not be read or ended through InProxy with #description"() {
+        given: "Create a session"
+        Response session = Steps.authenticateWithIdCardInGovSso(flow)
+        String sessionId = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, session.path("id_token").toString()).JWTClaimsSet.getClaim("sid")
+
+        when: "GET and DELETE sessions through InProxy with a valid API key"
+        HttpResponse<String> get = SessionAdminSteps.rawPathRequestWithApiKey(flow, "GET", INPROXY_SERVICE.fullBaseUrl + path)
+        HttpResponse<String> delete = SessionAdminSteps.rawPathRequestWithApiKey(flow, "DELETE", INPROXY_SERVICE.fullBaseUrl + path)
+        Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
+
+        then: "Session information is not returned and the session stays active"
+        assertThat("Correct GET status code", get.statusCode(), is(getStatus))
+        assertThat("Session information is not returned", get.body(), not(containsString(sessionId)))
+        assertThat("Correct DELETE status code", delete.statusCode(), is(deleteStatus))
+        assertThat("Session stays active", sessionInfo.path("session_id"), hasItem(sessionId))
+
+        where:
+        description                 | path                                  | getStatus | deleteStatus
+        "admin path"                | "/admin/sessions/${SUBJECT}"          | 404       | 403
+        "leading empty segment"     | "//admin/sessions/${SUBJECT}"         | 404       | 403
+        "current directory segment" | "/./admin/sessions/${SUBJECT}"        | 400       | 400
+        "parent directory segment"  | "/login/../admin/sessions/${SUBJECT}" | 400       | 400
     }
 }

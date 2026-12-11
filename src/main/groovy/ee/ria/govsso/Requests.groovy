@@ -7,6 +7,15 @@ import io.restassured.http.ContentType
 import io.restassured.path.json.JsonPath
 import io.restassured.response.Response
 
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509ExtendedTrustManager
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.security.cert.X509Certificate
+
 import static io.restassured.RestAssured.given
 
 class Requests {
@@ -82,12 +91,32 @@ class Requests {
     }
 
     @Step("Simple {0} request")
-    static Response requestWithType(String requestType, String location) {
+    static Response requestWithType(String requestType, String location, Map headers = [:]) {
         return given()
                 .urlEncodingEnabled(true)
+                .headers(headers)
                 .log().cookies()
                 .redirects().follow(false)
                 .request(requestType, location)
+    }
+
+    // Rest Assured collapses "//" in the URL path, so such paths are sent with a client that keeps them as is.
+    @Step("{0} request with unmodified URL path")
+    static HttpResponse<String> rawPathRequest(String requestType, String location, Map<String, String> headers = [:]) {
+        SSLContext sslContext = SSLContext.getInstance("TLS")
+        sslContext.init(null, [new TrustAllManager()] as TrustManager[], null)
+        HttpClient client = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .sslContext(sslContext)
+                .build()
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(location))
+                .method(requestType, HttpRequest.BodyPublishers.noBody())
+        headers.each { name, value -> request.header(name, value) }
+        try {
+            return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+        } finally {
+            client.close()
+        }
     }
 
     @Step("Login service get request with session id")
@@ -277,5 +306,22 @@ class Requests {
                 .body(body)
                 .urlEncodingEnabled(true)
                 .post(ConfigHolder.testConf.deviceLinkMockUrl())
+    }
+
+    // Same as Rest Assured relaxed HTTPS validation: no certificate chain or hostname checks.
+    private static class TrustAllManager extends X509ExtendedTrustManager {
+        void checkClientTrusted(X509Certificate[] chain, String authType) {}
+
+        void checkClientTrusted(X509Certificate[] chain, String authType, Socket socket) {}
+
+        void checkClientTrusted(X509Certificate[] chain, String authType, SSLEngine engine) {}
+
+        void checkServerTrusted(X509Certificate[] chain, String authType) {}
+
+        void checkServerTrusted(X509Certificate[] chain, String authType, Socket socket) {}
+
+        void checkServerTrusted(X509Certificate[] chain, String authType, SSLEngine engine) {}
+
+        X509Certificate[] getAcceptedIssuers() { [] as X509Certificate[] }
     }
 }

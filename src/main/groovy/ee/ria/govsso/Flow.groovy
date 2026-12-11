@@ -95,6 +95,7 @@ class SsoSessionService extends BaseService {
     String consentUrl
     String consentConfirmUrl
     String sessionsUrl
+    String apiKey
     HashMap<String, String> cookies
 
     @Lazy fullInitUrl = "${baseUrl}${initUrl}"
@@ -108,6 +109,7 @@ class SsoSessionService extends BaseService {
     @Lazy fullConsentUrl = "${baseUrl}${consentUrl}"
     @Lazy fullConsentConfirmUrl = "${baseUrl}${consentConfirmUrl}"
     @Lazy baseSessionsUrl = "${fullNodeUrl}${sessionsUrl}"
+    @Lazy tokenRefreshUrl = "${fullNodeUrl}/admin/token-refresh"
 
     SsoSessionService(SessionServiceConf conf) {
         super(conf)
@@ -122,6 +124,7 @@ class SsoSessionService extends BaseService {
         this.consentUrl = conf.consentUrl()
         this.consentConfirmUrl = conf.consentConfirmUrl()
         this.sessionsUrl = conf.sessionsUrl()
+        this.apiKey = conf.apiKey()
         this.cookies = new HashMap<String, String>()
     }
 
