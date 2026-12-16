@@ -8,7 +8,9 @@ import ee.ria.govsso.step.SessionAdminSteps
 import ee.ria.govsso.util.ErrorValidator
 import io.qameta.allure.Feature
 import io.restassured.response.Response
+import org.hamcrest.Matcher
 import spock.lang.Isolated
+import spock.lang.Issue
 import spock.lang.Unroll
 
 import java.net.http.HttpResponse
@@ -26,6 +28,8 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
 
     static final SUBJECT = "EE38001085718"
     static final NONVALID_SESSION_UUID = "76474092-655e-4897-8aba-d6bb568fee4d"
+    // Proxies in front of InProxy (Cloudflare, F5) may normalise or refuse the path themselves
+    private static final Matcher<Integer> CLIENT_ERROR = both(greaterThanOrEqualTo(400)) & lessThan(500)
 
     private static final String WINDOWS_CHROME_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
     private static final String ANDROID_CHROME_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36"
@@ -401,6 +405,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
                  "/%61dmin/sessions/${SUBJECT}"]
     }
 
+    @Issue("AUT-3483")
     @Feature("SELF_SERVICE_API")
     def "Sessions can not be read or ended through InProxy with #description"() {
         given: "Create a session"
@@ -413,16 +418,16 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
         then: "Session information is not returned and the session stays active"
-        assertThat("Correct GET status code", get.statusCode(), is(getStatus))
+        assertThat("Correct GET status code", get.statusCode(), getStatus)
         assertThat("Session information is not returned", get.body(), not(containsString(sessionId)))
-        assertThat("Correct DELETE status code", delete.statusCode(), is(deleteStatus))
+        assertThat("Correct DELETE status code", delete.statusCode(), deleteStatus)
         assertThat("Session stays active", sessionInfo.path("session_id"), hasItem(sessionId))
 
         where:
-        description                 | path                                  | getStatus | deleteStatus
-        "admin path"                | "/admin/sessions/${SUBJECT}"          | 404       | 403
-        "leading empty segment"     | "//admin/sessions/${SUBJECT}"         | 404       | 403
-        "current directory segment" | "/./admin/sessions/${SUBJECT}"        | 400       | 400
-        "parent directory segment"  | "/login/../admin/sessions/${SUBJECT}" | 400       | 400
+        description                 | path                                  | getStatus    | deleteStatus
+        "admin path"                | "/admin/sessions/${SUBJECT}"          | is(404)      | is(403)
+        "leading empty segment"     | "//admin/sessions/${SUBJECT}"         | is(404)      | is(403)
+        "current directory segment" | "/./admin/sessions/${SUBJECT}"        | CLIENT_ERROR | CLIENT_ERROR
+        "parent directory segment"  | "/login/../admin/sessions/${SUBJECT}" | CLIENT_ERROR | CLIENT_ERROR
     }
 }
