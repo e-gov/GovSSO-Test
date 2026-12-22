@@ -6,6 +6,7 @@ import ee.ria.govsso.util.HydraErrorValidator
 import io.qameta.allure.Feature
 import io.qameta.allure.Step
 import io.restassured.response.Response
+import spock.lang.Tag
 
 import static io.restassured.RestAssured.given
 import static org.hamcrest.MatcherAssert.assertThat
@@ -22,6 +23,7 @@ import static org.hamcrest.Matchers.startsWith
 class RepresenteeSpec extends GovSsoOidcSpecification {
 
     @Feature("REPRESENTEE_LIST")
+    @Tag("paasuke")
     def "Requesting representee_list should return the claim in ID token"() {
         when: "Create session"
         Response token = Steps.authenticateInGovSsoWithScope(flow)
@@ -44,6 +46,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("REPRESENTEE_LIST")
+    @Tag("paasuke")
     def "Requesting session update with representee_list scope should return the claim in ID token"() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)
@@ -69,6 +72,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("REPRESENTEE")
+    @Tag("paasuke")
     def "Requesting session update with valid representee scope #scope should return representee claims in ID token"() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)
@@ -93,6 +97,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("REPRESENTEE")
+    @Tag("paasuke")
     def "Requesting session update with invalid representee scope should return REQUESTED_REPRESENTEE_NOT_ALLOWED claim in ID and access tokens"() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)
@@ -109,6 +114,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("REPRESENTEE")
+    @Tag("paasuke")
     def "Representee claims in #token should update after switching representative"() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)
@@ -137,6 +143,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("REPRESENTEE")
+    @Tag("paasuke")
     def "Requesting session update with both representee and representee_list scope should return representee and representee_list claims in ID token"() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)
@@ -166,6 +173,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("REPRESENTEE_LIST")
+    @Tag("paasuke")
     def "Requesting representee_list should not return the claim in access token"() {
         when: "Create session"
         Response token = Steps.authenticateInGovSsoWithScope(flow)
@@ -176,6 +184,7 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("REPRESENTEE_LIST")
+    @Tag("paasuke")
     def "Requesting #scope should return the representee claims in access token"() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)
@@ -219,23 +228,30 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
 
     @Feature("REPRESENTEE")
     def "Requesting session update with valid representee without representee scope during authentication should fail"() {
-        given: "Create session without representee.* scope"
-        Steps.authenticateInGovSsoWithScope(flow, scope)
-
-        when: "Update session with valid representee scope"
-        Response updateSession = Steps.tryUpdateSession(flow, ClientStore.mockB, [scope: "openid representee.EE97007088"])
-
-        then:
-        HydraErrorValidator.validate(updateSession, HydraError.TOKEN_HOOK_REJECTION,
-                "Refresh token hook request must not contain a representee scope with subject when 'representee.*' is not in the list of granted scopes.")
-
-        where:
-        scope                     | _
-        "openid"                  | _
-        "openid representee_list" | _
+        expect:
+        verifyRepresenteeUpdateRejected("openid")
     }
 
     @Feature("REPRESENTEE")
+    @Tag("paasuke")
+    def "Requesting session update with valid representee with only representee_list scope during authentication should fail"() {
+        expect:
+        verifyRepresenteeUpdateRejected("openid representee_list")
+    }
+
+    private void verifyRepresenteeUpdateRejected(String authenticationScope) {
+        // Create session without representee.* scope
+        Steps.authenticateInGovSsoWithScope(flow, authenticationScope)
+
+        // Update session with valid representee scope
+        Response updateSession = Steps.tryUpdateSession(flow, ClientStore.mockB, [scope: "openid representee.EE97007088"])
+
+        HydraErrorValidator.validate(updateSession, HydraError.TOKEN_HOOK_REJECTION,
+                "Refresh token hook request must not contain a representee scope with subject when 'representee.*' is not in the list of granted scopes.")
+    }
+
+    @Feature("REPRESENTEE")
+    @Tag("paasuke")
     def "Requesting session update with multiple representee scopes should fail"() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)
@@ -250,48 +266,67 @@ class RepresenteeSpec extends GovSsoOidcSpecification {
 
     @Feature("REPRESENTEE")
     @Feature("LOGOUT")
-    def "Requesting POST logout with id_token_hint as a form parameter should redirect to session service logout init. Authentication scope #scope"() {
-        given: "Create session"
-        Steps.authenticateInGovSsoWithScope(flow, scope)
-
-        when: "Start logout"
-        Response initLogout = postLogoutRequestWithFormParams(flow)
-
-        then:
-        assertThat("Correct HTTP status code", initLogout.statusCode, is(302))
-        assertThat("Correct redirect URL", initLogout.header("location"), startsWith(flow.sessionService.fullLogoutInitUrl + "?logout_challenge="))
-
-        where:
-        scope                                   | _
-        "openid"                                | _
-        "openid representee_list"               | _
-        "openid representee_list representee.*" | _
+    def "Requesting POST logout with id_token_hint as a form parameter should redirect to session service logout init. Authentication scope openid"() {
+        expect:
+        verifyFormParamLogoutRedirectsToLogoutInit("openid")
     }
 
     @Feature("REPRESENTEE")
     @Feature("LOGOUT")
-    def "Requesting POST logout with id_token_hint as a query parameter should redirect to OIDC error. Authentication scope #scope"() {
-        given: "Create session"
+    @Tag("paasuke")
+    def "Requesting POST logout with id_token_hint as a form parameter should redirect to session service logout init. Authentication scope #scope"() {
+        expect:
+        verifyFormParamLogoutRedirectsToLogoutInit(scope)
+
+        where:
+        scope                                   | _
+        "openid representee_list"               | _
+        "openid representee_list representee.*" | _
+    }
+
+    private void verifyFormParamLogoutRedirectsToLogoutInit(String scope) {
         Steps.authenticateInGovSsoWithScope(flow, scope)
 
-        when: "Start logout"
+        Response initLogout = postLogoutRequestWithFormParams(flow)
+
+        assertThat("Correct HTTP status code", initLogout.statusCode, is(302))
+        assertThat("Correct redirect URL", initLogout.header("location"), startsWith(flow.sessionService.fullLogoutInitUrl + "?logout_challenge="))
+    }
+
+    @Feature("REPRESENTEE")
+    @Feature("LOGOUT")
+    def "Requesting POST logout with id_token_hint as a query parameter should redirect to OIDC error. Authentication scope openid"() {
+        expect:
+        verifyQueryParamLogoutRedirectsToError("openid")
+    }
+
+    @Feature("REPRESENTEE")
+    @Feature("LOGOUT")
+    @Tag("paasuke")
+    def "Requesting POST logout with id_token_hint as a query parameter should redirect to OIDC error. Authentication scope #scope"() {
+        expect:
+        verifyQueryParamLogoutRedirectsToError(scope)
+
+        where:
+        scope                                   | _
+        "openid representee_list"               | _
+        "openid representee_list representee.*" | _
+    }
+
+    private void verifyQueryParamLogoutRedirectsToError(String scope) {
+        Steps.authenticateInGovSsoWithScope(flow, scope)
+
         Response initLogout = postLogoutRequestWithQueryParams(flow)
 
-        then:
         assertThat("Correct HTTP status code", initLogout.statusCode, is(302))
         assertThat("Correct redirect error URL", initLogout.header("location"), is("/error/oidc?error=invalid_request&" +
                 "error_description=The%20%27id_token_hint%27%20query%20parameter%20is%20not%20allowed%20when%20" +
                 "using%20logout%20request%20with%20http%20POST%20method%2C%20it%20must%20be%20passed%20as%20a%20form%20parameter"))
-
-        where:
-        scope                                   | _
-        "openid"                                | _
-        "openid representee_list"               | _
-        "openid representee_list representee.*" | _
     }
 
     @Feature("REPRESENTEE")
     @Feature("LOGOUT")
+    @Tag("paasuke")
     def "Requesting GET logout with id_token_hint containing representee_list as a query parameter should redirect to OIDC error."() {
         given: "Create session"
         Steps.authenticateInGovSsoWithScope(flow)

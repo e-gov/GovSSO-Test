@@ -158,6 +158,7 @@ JUnit Platform tag filter (`-DexcludedGroups` to exclude, `-Dgroups` to run only
 | `monitoring`           | Monitoring endpoints on the service nodes and the OIDC service admin port.          |
 | `database`             | The OIDC service database reachable by the test (`ssooidcdatabase.*`).              |
 | `eidas`                | eIDAS integration (foreign-country authentication through TARA).                    |
+| `paasuke`              | Pääsuke reachable by the session service (representee scopes).                      |
 | `sid-device-link-mock` | Smart-ID device-link mock service.                                                  |
 | `auth-handover`        | Auth handover (secured app clients and handover tokens).                            |
 | `slow`                 | Nothing extra; the test waits for a long time (e.g. for a token to expire).         |
