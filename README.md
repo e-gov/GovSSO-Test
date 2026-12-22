@@ -147,6 +147,27 @@ To add a new mock client:
 2. Add a `@Lazy static Client mock<Name> = readMockClientJson("client-mock-<name>")` field to `ClientStore` and add it
    to `ClientStore.mockClients()`.
 
+## Test tags
+
+Tests are tagged (Spock `@Tag`) by the external dependency or feature they require, so subsets can be
+excluded in environments where that dependency is not available. Tags are filtered at runtime with the
+JUnit Platform tag filter (`-DexcludedGroups` to exclude, `-Dgroups` to run only the listed tags).
+
+| Tag                    | Requires                                                                            |
+|------------------------|-------------------------------------------------------------------------------------|
+| `monitoring`           | Monitoring endpoints on the service nodes and the OIDC service admin port.          |
+| `database`             | The OIDC service database reachable by the test (`ssooidcdatabase.*`).              |
+| `eidas`                | eIDAS integration (foreign-country authentication through TARA).                    |
+| `sid-device-link-mock` | Smart-ID device-link mock service.                                                  |
+| `auth-handover`        | Auth handover (secured app clients and handover tokens).                            |
+| `slow`                 | Nothing extra; the test waits for a long time (e.g. for a token to expire).         |
+| `not-aws`              | Not supported by the AWS setup; kept for on-prem.                                   |
+
+This repository only defines the tags. Which tags to exclude in an environment is decided by that
+environment's deployment configuration and passed to the test run as `-DexcludedGroups`. Tag names are
+part of that contract: add new tags freely, but do not rename or remove existing ones without updating
+the deployments that exclude them.
+
 ## Execute tests and generate report
 
 1. To run the tests:

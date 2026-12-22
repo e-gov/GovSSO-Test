@@ -11,6 +11,7 @@ import io.restassured.response.Response
 import org.hamcrest.Matcher
 import spock.lang.Isolated
 import spock.lang.Issue
+import spock.lang.Tag
 import spock.lang.Unroll
 
 import java.net.http.HttpResponse
@@ -43,8 +44,12 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     Flow flow2 = new Flow()
 
     def setupSpec() {
-        DatabaseConnection.getSql(new Flow()).withCloseable { setupSql ->
-            SqlQueries.deleteFlowsForSubject(setupSql, SUBJECT)
+        // Leftover flows of the subject; skipped where the database is not reachable (setup() still ends the sessions)
+        Flow setupFlow = new Flow()
+        if (DatabaseConnection.isConfigured(setupFlow)) {
+            DatabaseConnection.getSql(setupFlow).withCloseable { setupSql ->
+                SqlQueries.deleteFlowsForSubject(setupSql, SUBJECT)
+            }
         }
     }
 
@@ -54,6 +59,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("SELF_SERVICE_API")
+    @Tag("database")
     def "GET sessions returns information of valid sessions for subject"() {
         given: "Create a session"
         flow.userAgent = WINDOWS_CHROME_USER_AGENT
@@ -111,6 +117,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("SELF_SERVICE_API")
+    @Tag("not-aws")
     def "GET sessions returns correct ip_country for #description"() {
         given: "Create a session with a specific CF-IPCountry header value"
         flow.ipCountry = ipCountry
@@ -365,14 +372,31 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
         [endpoint, credentials] << [
                 [[method: "GET", url: "${SESSION_SERVICE.baseSessionsUrl}/${SUBJECT}"],
                  [method: "DELETE", url: "${SESSION_SERVICE.baseSessionsUrl}/${SUBJECT}"],
-                 [method: "DELETE", url: "${SESSION_SERVICE.baseSessionsUrl}/${SUBJECT}/${NONVALID_SESSION_UUID}"],
-                 [method: "POST", url: SESSION_SERVICE.tokenRefreshUrl]],
-                [[description: "no API key", headers: [:]],
-                 [description: "untrusted API key", headers: [Authorization: "Bearer untrusted-api-key"]],
-                 [description: "API key without Bearer scheme", headers: [Authorization: SESSION_SERVICE.apiKey]],
-                 [description: "API key with Basic scheme", headers: [Authorization: "Basic " + SESSION_SERVICE.apiKey]]]
+                 [method: "DELETE", url: "${SESSION_SERVICE.baseSessionsUrl}/${SUBJECT}/${NONVALID_SESSION_UUID}"]],
+                INVALID_CREDENTIALS
         ].combinations()
     }
+
+    @Feature("SELF_SERVICE_API")
+    @Tag("not-aws")
+    def "POST token refresh with #credentials.description is unauthorized"() {
+        when: "Request session service token refresh hook endpoint"
+        Response response = Requests.requestWithType("POST", SESSION_SERVICE.tokenRefreshUrl, credentials.headers)
+
+        then: "Request is rejected"
+        assertThat("Correct status code", response.statusCode(), is(401))
+        assertThat("Correct WWW-Authenticate header", response.header("WWW-Authenticate"), is("Bearer"))
+        assertThat("No cookies are set", response.cookies(), anEmptyMap())
+
+        where:
+        credentials << INVALID_CREDENTIALS
+    }
+
+    private static final List<Map> INVALID_CREDENTIALS = [
+            [description: "no API key", headers: [:]],
+            [description: "untrusted API key", headers: [Authorization: "Bearer untrusted-api-key"]],
+            [description: "API key without Bearer scheme", headers: [Authorization: SESSION_SERVICE.apiKey]],
+            [description: "API key with Basic scheme", headers: [Authorization: "Basic " + SESSION_SERVICE.apiKey]]]
 
     @Feature("SELF_SERVICE_API")
     def "DELETE sessions without API key does not end the session"() {
@@ -389,6 +413,7 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     }
 
     @Feature("SELF_SERVICE_API")
+    @Tag("not-aws")
     def "Session service admin endpoint #path is not reachable through InProxy"() {
         when: "Request admin endpoint through InProxy with a valid API key"
         HttpResponse<String> response = SessionAdminSteps.rawPathRequestWithApiKey(flow, "GET", INPROXY_SERVICE.fullBaseUrl + path)
@@ -408,26 +433,42 @@ class SelfServiceApiSpec extends GovSsoOidcSpecification {
     @Issue("AUT-3483")
     @Feature("SELF_SERVICE_API")
     def "Sessions can not be read or ended through InProxy with #description"() {
-        given: "Create a session"
+        expect:
+        verifySessionNotReadOrEndedThroughInProxy(path, CLIENT_ERROR, CLIENT_ERROR)
+
+        where:
+        description                 | path
+        "current directory segment" | "/./admin/sessions/${SUBJECT}"
+        "parent directory segment"  | "/login/../admin/sessions/${SUBJECT}"
+    }
+
+    @Issue("AUT-3483")
+    @Feature("SELF_SERVICE_API")
+    @Tag("not-aws")
+    def "InProxy rejects reading and ending sessions with #description"() {
+        expect:
+        verifySessionNotReadOrEndedThroughInProxy(path, is(404), is(403))
+
+        where:
+        description             | path
+        "admin path"            | "/admin/sessions/${SUBJECT}"
+        "leading empty segment" | "//admin/sessions/${SUBJECT}"
+    }
+
+    private void verifySessionNotReadOrEndedThroughInProxy(String path, Matcher<Integer> getStatus, Matcher<Integer> deleteStatus) {
+        // Create a session
         Response session = Steps.authenticateWithIdCardInGovSso(flow)
         String sessionId = OpenIdUtils.verifyTokenAndReturnSignedJwtObject(flow, session.path("id_token").toString()).JWTClaimsSet.getClaim("sid")
 
-        when: "GET and DELETE sessions through InProxy with a valid API key"
+        // GET and DELETE sessions through InProxy with a valid API key
         HttpResponse<String> get = SessionAdminSteps.rawPathRequestWithApiKey(flow, "GET", INPROXY_SERVICE.fullBaseUrl + path)
         HttpResponse<String> delete = SessionAdminSteps.rawPathRequestWithApiKey(flow, "DELETE", INPROXY_SERVICE.fullBaseUrl + path)
         Response sessionInfo = SessionAdminSteps.getSessions(flow, SUBJECT)
 
-        then: "Session information is not returned and the session stays active"
+        // Session information is not returned and the session stays active
         assertThat("Correct GET status code", get.statusCode(), getStatus)
         assertThat("Session information is not returned", get.body(), not(containsString(sessionId)))
         assertThat("Correct DELETE status code", delete.statusCode(), deleteStatus)
         assertThat("Session stays active", sessionInfo.path("session_id"), hasItem(sessionId))
-
-        where:
-        description                 | path                                  | getStatus    | deleteStatus
-        "admin path"                | "/admin/sessions/${SUBJECT}"          | is(404)      | is(403)
-        "leading empty segment"     | "//admin/sessions/${SUBJECT}"         | is(404)      | is(403)
-        "current directory segment" | "/./admin/sessions/${SUBJECT}"        | CLIENT_ERROR | CLIENT_ERROR
-        "parent directory segment"  | "/login/../admin/sessions/${SUBJECT}" | CLIENT_ERROR | CLIENT_ERROR
     }
 }

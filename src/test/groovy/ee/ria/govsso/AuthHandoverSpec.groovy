@@ -1,5 +1,6 @@
 package ee.ria.govsso
 
+import ee.ria.govsso.model.Client
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.crypto.RSASSASigner
@@ -325,6 +326,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         assertThat("Handover is successful", webSession.statusCode, is(HttpStatus.SC_OK))
     }
 
+    @Tag("database")
     def "Handed over session cannot be updated once the original authentication exceeds the client's window"() {
         given: "App authentication that is about to reach the end of the target client's handover window"
         Response appSession = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
@@ -347,6 +349,7 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
                 "Session refresh is not allowed: secured app session is older than client's secured app session max age (${window})")
     }
 
+    @Tag("database")
     def "Handed over session cannot be updated once the handover exceeds the session max duration"() {
         given: "App session handed over to a web client"
         Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
@@ -514,26 +517,35 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
     }
 
     def "Authentication with auth handover token falls back to TARA for #reason"() {
-        given:
+        expect:
+        verifyHandoverFallsBackToTara(client, null)
+
+        where:
+        reason                                                          | client
+        "a default client without secured app web sessions allowed"     | ClientStore.mockHandoverDisabled
+        "a secured app client without secured app web sessions allowed" | ClientStore.mockSecuredApp
+    }
+
+    @Tag("database")
+    def "Authentication with auth handover token falls back to TARA for an authentication outside the target client's handover window"() {
+        expect:
+        verifyHandoverFallsBackToTara(ClientStore.mockMinHandoverWindow, Duration.ofHours(1).plusSeconds(1))
+    }
+
+    private void verifyHandoverFallsBackToTara(Client client, Duration appAuthAge) {
         Response appSession = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
-        if (appAuthAge != _) {
-            ageAppAuthentication(appSession, appAuthAge as Duration)
+        if (appAuthAge != null) {
+            ageAppAuthentication(appSession, appAuthAge)
         }
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
 
-        when: "Authenticate with a client that cannot receive a handed over session"
+        // Authenticate with a client that cannot receive a handed over session
         Response initLogin = Steps.startAuthenticationWithHandoverToken(webFlow, client, handoverToken)
 
-        then: "The handover token is ignored and ordinary authentication is started"
+        // The handover token is ignored and ordinary authentication is started
         assertThat("Correct HTTP status code", initLogin.statusCode, is(HttpStatus.SC_MOVED_TEMPORARILY))
         assertThat("Redirected to TARA", initLogin.header("location"), containsString(flow.taraService.host))
         assertThat("Login was not accepted with the handover token", initLogin.header("location"), not(containsString("login_verifier")))
-
-        where:
-        reason                                                          | client                            | appAuthAge
-        "a default client without secured app web sessions allowed"     | ClientStore.mockHandoverDisabled  | _
-        "a secured app client without secured app web sessions allowed" | ClientStore.mockSecuredApp        | _
-        "an authentication outside the target client's handover window" | ClientStore.mockMinHandoverWindow | Duration.ofHours(1).plusSeconds(1)
     }
 
     def "Authentication with auth handover token succeeds within the target client's handover window"() {
@@ -549,41 +561,47 @@ class AuthHandoverSpec extends GovSsoOidcSpecification {
         assertThat("Login was accepted with the handover token", initLogin.header("location"), containsString("login_verifier"))
     }
 
-    def "Handed over session cannot be continued into a client when #reason"() {
-        given: "App session handed over to a web client whose window is wide enough to accept it"
+    def "Handed over session cannot be continued into a client when it does not allow secured app web sessions"() {
+        expect:
+        verifyHandedOverSessionNotContinued(ClientStore.mockHandoverDisabled, null)
+    }
+
+    @Tag("database")
+    def "Handed over session cannot be continued into a client when the authentication exceeds the client's handover window"() {
+        expect:
+        verifyHandedOverSessionNotContinued(ClientStore.mockMinHandoverWindow, Duration.ofHours(2))
+    }
+
+    private void verifyHandedOverSessionNotContinued(Client client, Duration appAuthAge) {
+        // App session handed over to a web client whose window is wide enough to accept it
         Response appSession = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)
-        if (appAuthAge != _) {
-            ageAppAuthentication(appSession, appAuthAge as Duration)
+        if (appAuthAge != null) {
+            ageAppAuthentication(appSession, appAuthAge)
         }
         String handoverToken = Steps.getHandoverToken(flow, ClientStore.mockSecuredApp)
         Steps.authenticateWithHandoverToken(webFlow, ClientStore.mockA, handoverToken)
         String webRefreshToken = webFlow.refreshToken
 
-        when: "Continue the handed over session into the target client"
+        // Continue the handed over session into the target client
         Response oidcAuth = Steps.startAuthenticationInSsoOidc(webFlow, client)
         Response initLogin = Steps.followRedirect(webFlow, oidcAuth)
 
-        then: "The session is not continued, the authentication request is restarted instead"
+        // The session is not continued, the authentication request is restarted instead
         assertThat("Correct HTTP status code", initLogin.statusCode, is(HttpStatus.SC_MOVED_TEMPORARILY))
         assertThat("Redirected back to the authorization request", initLogin.header("location"),
                 allOf(containsString("/oauth2/auth"),
                         containsString("client_id=" + client.clientId)))
 
-        and: "The browser is no longer carrying a session"
-        // The cookie is cleared by being re-sent already expired.
+        // The browser is no longer carrying a session; the cookie is cleared by being re-sent already expired
         assertThat("Oidc session cookie is expired",
                 initLogin.detailedCookie("__Host-ory_hydra_session").expiryDate, lessThan(new Date()))
 
-        and: "The handed over session is terminated"
+        // The handed over session is terminated
         Response webUpdate = Steps.tryUpdateSession(webFlow, ClientStore.mockA, [refresh_token: webRefreshToken])
         HydraErrorValidator.validate(webUpdate, HydraError.INVALID_GRANT)
-
-        where:
-        reason                                                    | client                            | appAuthAge
-        "it does not allow secured app web sessions"              | ClientStore.mockHandoverDisabled  | _
-        "the authentication exceeds the client's handover window" | ClientStore.mockMinHandoverWindow | Duration.ofHours(2)
     }
 
+    @Tag("database")
     def "Handed over session cannot be continued from the continuation view once the authentication exceeds the client's window"() {
         given: "App authentication that is about to reach the end of the target client's handover window"
         Response appSession = Steps.authenticateWithIdCardInGovSso(flow, ClientStore.mockSecuredApp)

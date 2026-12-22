@@ -5,6 +5,11 @@ import groovy.sql.Sql
 
 class DatabaseConnection {
 
+    // Lets setup code skip database cleanup where no database is configured; the "database" tag only excludes tests.
+    static boolean isConfigured(Flow flow) {
+        flow.ssoOidcDatabase.protocol && flow.ssoOidcDatabase.host
+    }
+
     static Sql getSql(Flow flow) {
         String url = flow.ssoOidcDatabase.fullSsoOidcDatabaseUrl
         String username = flow.ssoOidcDatabase.username

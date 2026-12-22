@@ -8,6 +8,7 @@ import io.qameta.allure.Epic
 import io.qameta.allure.Feature
 import io.qameta.allure.Story
 import io.restassured.response.Response
+import spock.lang.Tag
 
 import java.time.Duration
 
@@ -21,6 +22,7 @@ import static org.hamcrest.MatcherAssert.assertThat
 
 @Epic("DATABASE")
 @Feature("EXPIRATION")
+@Tag("database")
 class ExpirationSpec extends GovSsoOidcSpecification {
 
     @Story("REFRESH_TOKEN_INACTIVE")
